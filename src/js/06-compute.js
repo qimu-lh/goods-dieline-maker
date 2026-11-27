@@ -1,54 +1,54 @@
-// ===== 계산 =====
+// ===== 计算 =====
 function standHasBase(){return S.type==='stand'&&!S.noBase;}
 function baseSrcMode(){ // 'shape' | 'upload' | 'art'
   if(!standHasBase())return 'shape';
   const v=$('baseSrc').value;
-  if(v==='upload'&&!S.baseImg)return 'shape'; // 아직 안 올렸으면 도형으로
+  if(v==='upload'&&!S.baseImg)return 'shape'; // 尚未上传则用形状占位
   return v;
 }
-function baseStripW(){ // 받침 대지의 가로 크기
+function baseStripW(){ // 底座画板的横向尺寸
   if(baseSrcMode()==='upload')return px(+$('baseUpW').value||55);
   return px(+$('baseW').value);
 }
-function baseStripH(){ // 받침 대지의 세로 크기
+function baseStripH(){ // 底座画板的纵向尺寸
   const m=baseSrcMode();
   if(m==='upload')return Math.max(px(3),baseStripW()*(S.baseImg.height/Math.max(1,S.baseImg.width)));
   if(m==='art'&&S.baseArt)return Math.max(px(3),S.baseArt.comp.maxY-S.baseArt.comp.minY+1);
   return px(+$('baseH').value);
 }
-const BASE_WALL_MM=1.5; // 슬롯 앞뒤 벽 최소 두께 — 이보다 얇으면 꺾여서 못 씀
-function pickBaseComp(comps,labels){ // 받침답게 생긴 조각 고르기 — 납작하고 아래쪽에 있는 것
+const BASE_WALL_MM=1.5; // 插槽前后壁最小厚度 — 比这更薄就会折断，无法使用
+function pickBaseComp(comps,labels){ // 挑选像底座的碎片 — 扁平且位于下方
   if(comps.length<2)return -1;
   let best=-1,bs=-1e9;
   comps.forEach((c,i)=>{
     const w=c.maxX-c.minX+1,h=c.maxY-c.minY+1;
-    const ar=w/Math.max(1,h);              // 납작할수록 받침답다
-    const low=(c.maxY)/Math.max(1,S.pcH);  // 아래쪽에 있을수록 받침답다
+    const ar=w/Math.max(1,h);              // 越扁平越像底座
+    const low=(c.maxY)/Math.max(1,S.pcH);  // 越靠下越像底座
     const s=ar*1.6+low*2.2-(h/Math.max(1,S.pcH))*1.2;
     if(s>bs){bs=s;best=i;}
   });
   return best;
 }
-function compMask(labels,id){ // 특정 조각만 남긴 마스크
+function compMask(labels,id){ // 只保留指定碎片的蒙版
   const m=new Uint8Array(S.pW*S.pcH);
   for(let i=0;i<m.length;i++)if(labels[i]===id)m[i]=1;
   return m;
 }
 function planBaseArt(comp,labels,charComps,tW,acr){
-  // 받침 조각 안에 슬롯을 놓고, 앞뒤 벽이 얇으면 슬롯 주변만 살을 붙일 계획을 세운다.
+  // 在底座碎片内放置插槽；若前后壁过薄，则计划只在插槽周围加肉。
   const bm=compMask(labels,comp.id);
   const inv=new Uint8Array(S.pW*S.pcH);
   for(let i=0;i<inv.length;i++)inv[i]=bm[i]?0:1;
-  const depth=edt2d(inv,S.pW,S.pcH); // 조각 내부에서 바깥까지의 거리 = 그 지점의 살 두께
+  const depth=edt2d(inv,S.pW,S.pcH); // 碎片内部到外部的距离 = 该处的肉厚
   const wall=px(BASE_WALL_MM);
   const slotW=tW+px(0.4),slotH=acr;
   const bcx=(comp.minX+comp.maxX)/2;
-  // 캐릭터들의 촉 간격을 그대로 유지한 채 받침 가운데에 배치 (그린 대로의 간격으로 서게)
+  // 保持各角色的插舌间距不变，整体居中放到底座上（按画好的间距立起来）
   const cxs=charComps.map(c=>c.tabCx);
   const mid=cxs.length?(Math.min.apply(null,cxs)+Math.max.apply(null,cxs))/2:bcx;
   const rel=cxs.map(x=>x-mid);
-  // 슬롯 y: 조각 안에서 살이 가장 두꺼운 줄을 찾는다 (전역 슬라이더 오프셋은 그 뒤에 더함)
-  // 충분히 두꺼운 줄들 중에서 가운데에 가까운 줄 (벽 두께 우선)
+  // 插槽 y：在碎片内找到肉最厚的那一行（全局滑块偏移在此之后再叠加）
+  // 在足够厚的行中取靠近中间的一行（优先保证壁厚）
   const midY=(comp.minY+comp.maxY)/2;
   const rows=[];
   for(let y=comp.minY;y<=comp.maxY;y++){
@@ -79,7 +79,7 @@ function planBaseArt(comp,labels,charComps,tW,acr){
     const wv=slotWallAt(depth,bm,cx,cy,slotW,slotH);
     minWall=Math.min(minWall,wv);
     slots.push({i:ci,cx,cy,w:slotW,h:slotH,wall:wv});
-    if(wv<wall-0.51){ // 벽이 얇음 → 슬롯 주변만 캡슐로 살 붙이기
+    if(wv<wall-0.51){ // 壁太薄 → 只在插槽周围用胶囊加肉
       const need=wall-wv;
       boss.push({cx,cy,w:slotW+wall*2,h:slotH+wall*2,grow:need});
       fixed++;
@@ -89,13 +89,13 @@ function planBaseArt(comp,labels,charComps,tW,acr){
     wMm:tomm(comp.maxX-comp.minX+1),hMm:tomm(comp.maxY-comp.minY+1)};
 }
 function planBaseUpload(charComps,tW,acr,off,sm){
-  // 별도로 올린 받침 그림 → 받침 대지에 배치하고 실루엣 칼선·슬롯을 만든다.
+  // 单独上传的底座图 → 放到画板上，并生成轮廓刀线与插槽。
   if(!S.baseImg)return null;
   const sw=Math.round(baseStripW()),sh=Math.round(baseStripH());
-  const y0=S.pcH+Math.round(px(4));                 // 받침 대지 시작 y
+  const y0=S.pcH+Math.round(px(4));                 // 底座画板起始 y
   const x0=Math.round((S.pW-sw)/2);
-  // 여백·둥글리기로 부풀린 칼선이 계산 캔버스 밖으로 잘리면 윤곽이 끊겨 긴 사선이 생긴다.
-  // 본체가 S.pad를 두는 것과 같은 이유로 사방에 넉넉한 패딩을 둔다.
+  // 因留白·倒圆而膨胀的刀线若被计算画布裁掉，轮廓会断，产生长斜线。
+  // 与主体保留 S.pad 同理，四周也要留足内边距。
   const bp=Math.ceil(Math.max(off,0)+px(+$('cornerRound').value||0)+[0,0,px(0.3),px(0.8),px(1.8),px(3.2)][+$('smooth').value||0]+px(2));
   const W=S.pW+bp*2,H=sh+bp*2;
   const c=document.createElement('canvas');c.width=W;c.height=H;
@@ -103,22 +103,22 @@ function planBaseUpload(charComps,tW,acr,off,sm){
   cx2.imageSmoothingEnabled=true;cx2.imageSmoothingQuality='high';
   cx2.drawImage(S.baseImg,x0+bp,bp,sw,sh);
   const d=cx2.getImageData(0,0,W,H).data;
-  const th=+$('thresh').value||128; // 감도 슬라이더는 이미 0~254 알파값 (백분율 아님)
+  const th=+$('thresh').value||128; // 灵敏度滑块本身就是 0~254 的 alpha 值（不是百分比）
   const mode=$('bgmode').value;
   const src=new Uint8Array(W*H);
   for(let i=0;i<W*H;i++){
     const a=d[i*4+3];
     if(a<th){src[i]=0;continue;}
     if(mode==='alpha'){src[i]=1;continue;}
-    const lum=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114; // 흰 배경 모드는 본체와 같은 규칙
+    const lum=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114; // 白底模式与主体遵循同一规则
     src[i]=lum<240?1:0;
   }
   let any=false;for(let i=0;i<W*H;i++)if(src[i]){any=true;break;}
   if(!any)return null;
-  // 조각 bbox
+  // 碎片 bbox
   let mnx=W,mny=H,mxx=-1,mxy=-1;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(src[y*W+x]){if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y;}
-  // 슬롯 위치: 캐릭터 촉 간격을 유지하고 조각 안에서 살이 가장 두꺼운 줄에
+  // 插槽位置：保持角色插舌间距，并落在碎片内肉最厚的行上
   const inv=new Uint8Array(W*H);
   for(let i=0;i<W*H;i++)inv[i]=src[i]?0:1;
   const depth=edt2d(inv,W,H);
@@ -128,8 +128,8 @@ function planBaseUpload(charComps,tW,acr,off,sm){
   const mid=cxs.length?(Math.min.apply(null,cxs)+Math.max.apply(null,cxs))/2:bcx;
   const rel=cxs.length?cxs.map(x=>x-mid):[0];
   const wallAt=(px2,py2)=>slotWallAtBuf(depth,src,W,H,px2,py2,slotW,slotH);
-  // 줄마다 벽 두께를 재고, 충분히 두꺼운 줄들 중에서 가운데에 가까운 줄을 고른다.
-  // (강도를 크게 깎아가며 가운데로 가진 않는다 — 벽 두께가 우선)
+  // 逐行测量壁厚，在足够厚的行中选靠中间的一行。
+  // （不会为了居中而大幅削减强度 — 壁厚优先）
   const midY=(mny+mxy)/2;
   const rows=[];
   for(let y=mny;y<=mxy;y++){
@@ -155,10 +155,10 @@ function planBaseUpload(charComps,tW,acr,off,sm){
     const cyL=bestY+yOffG+per, cxL=bcx+r;
     const wv=wallAt(cxL,cyL);
     minWall=Math.min(minWall,wv);
-    slots.push({i:ci,cx:cxL-bp,cy:cyL-bp+y0,w:slotW,h:slotH,wall:wv}); // 패딩 제거 + 판 좌표로 변환
+    slots.push({i:ci,cx:cxL-bp,cy:cyL-bp+y0,w:slotW,h:slotH,wall:wv}); // 去掉内边距 + 换算到板坐标
     if(wv<wall-0.51){boss.push({cx:cxL,cy:cyL,w:slotW+wall*2,h:slotH+wall*2});fixed++;}
   });
-  // 칼선: 본체와 같은 다듬기(여백·둥글리기)로 실루엣 윤곽
+  // 刀线：与主体相同的整理（留白·倒圆）后的轮廓
   let MT=src;
   if(boss.length){
     MT=new Uint8Array(W*H);MT.set(src);
@@ -179,7 +179,7 @@ function planBaseUpload(charComps,tW,acr,off,sm){
     .map(l=>sm>0?chaikin(l,Math.min(2,sm)):l)
     .map(l=>smWin>1?smoothLoop(l,smWin):l)
     .filter(l=>l.length>=3)
-    .map(l=>l.map(p=>[p[0]-bp,p[1]-bp+y0])); // 패딩 제거 + 받침 대지 위치로 이동
+    .map(l=>l.map(p=>[p[0]-bp,p[1]-bp+y0])); // 去掉内边距 + 移到画板位置
   return {loops,slots,boss,minWall,fixed,x0,y0,sw,sh,mask:src,W,H,bp,
     wMm:tomm(mxx-mnx+1),hMm:tomm(mxy-mny+1)};
 }
@@ -191,19 +191,19 @@ function slotWallAtBuf(depth,bm,W,H,cx,cy,w,h){
   for(let y=y0;y<=y1;y++)mn=Math.min(mn,at(x0,y),at(x1,y));
   return mn===1e9?0:mn;
 }
-function slotWallAt(depth,bm,cx,cy,w,h){ // 슬롯 테두리에서 가장 얇은 벽 두께 (px). 조각 밖이면 0
+function slotWallAt(depth,bm,cx,cy,w,h){ // 插槽边缘处的最薄壁厚 (px)。在碎片之外则为 0
   const x0=Math.round(cx-w/2),x1=Math.round(cx+w/2),y0=Math.round(cy-h/2),y1=Math.round(cy+h/2);
   let mn=1e9;
   const at=(x,y)=>{
     if(x<0||y<0||x>=S.pW||y>=S.pcH)return 0;
     const i=y*S.pW+x;
-    return bm[i]?depth[i]:0; // 조각 밖으로 나간 지점은 벽이 없는 것
+    return bm[i]?depth[i]:0; // 跑到碎片之外的点视为无壁
   };
   for(let x=x0;x<=x1;x++){mn=Math.min(mn,at(x,y0),at(x,y1));}
   for(let y=y0;y<=y1;y++){mn=Math.min(mn,at(x0,y),at(x1,y));}
   return mn===1e9?0:mn;
 }
-function personComps(mask){ // '인물' 단위 성분 — 작은 파편(땋은 머리·꼬리·장식 조각)은 가장 가까운 큰 덩어리에 흡수
+function personComps(mask){ // 以"人物"为单位的连通分量 — 小碎片（辫子·尾巴·装饰件）并入最近的大块
   const lc=labelComponents(mask,S.pW,S.pcH,Math.round(px(4)*px(4)));
   const comps=lc.comps.map(c=>Object.assign({},c));
   if(comps.length<=1)return {comps,labels:lc.labels};
@@ -223,34 +223,43 @@ function personComps(mask){ // '인물' 단위 성분 — 작은 파편(땋은 �
     bb.minX=Math.min(bb.minX,s2.minX);bb.maxX=Math.max(bb.maxX,s2.maxX);
     bb.minY=Math.min(bb.minY,s2.minY);bb.maxY=Math.max(bb.maxY,s2.maxY);
   }
-  big.sort((a,b)=>a.minX-b.minX); // 왼쪽부터 인물 1,2,3…
+  big.sort((a,b)=>a.minX-b.minX); // 从左起依次为人物 1,2,3…
   return {comps:big,labels:lc.labels};
 }
-function earRadius(){return px((+$('hd').value)/2)+px(+$('wall').value);}
+// 挂环外半径(px)：孔径/2 + 壁厚。孔径与壁厚都能按孔传（每孔各自独立），缺省用面板当前值。
+function earRadius(d,w){const hd=(+d>0?+d:(+$('hd').value||4));const hw=(+w>0?+w:(+$('wall').value||LOOP_DEFAULT_W));return px(hd/2)+px(hw);}
+// 按孔取外半径：孔径与壁厚都从该孔上取，选中的孔改尺寸不会影响别的挂环。
+function earRadiusOf(h){return earRadius(holeDia(h),holeWall(h));}
+function earMaxRadius(){const ls=S.holeList||[];return ls.length?Math.max(...ls.map(h=>earRadiusOf(h))):earRadius();}
 function prepareSource(){
-  S._srcStamp=(S._srcStamp||0); // 소스 스탬프 — 아래에서 재생성 시 증가
+  S._srcStamp=(S._srcStamp||0); // 源图戳记 — 下方重建时会自增
   S.pxmm=(+$('dpi').value||300)/25.4;
-  if(S.plate&&(S.kind==='plate'||S.plate.tpl==='art')&&(S._plateDpi!==S.pxmm||(S.plate.slotsFrom&&S._slotKey!==slotKey(S))))rebuildPlate(S); // 판형·그림 모양 판: dpi·슬롯 짝이 바뀌면 다시 합성
+  if(S.plate&&(S.kind==='plate'||S.plate.tpl==='art')&&(S._plateDpi!==S.pxmm||(S.plate.slotsFrom&&S._slotKey!==slotKey(S))))rebuildPlate(S); // 板型·图形板：dpi·插槽配对变化后需重新合成
   const off=px(+$('offset').value);
-  const offPad=Math.max(0,off); // 마이너스 여백은 안쪽으로 파므로 패딩엔 0으로 취급
+  const offPad=Math.max(0,off); // 负留白是向内挖，故在内边距中按 0 处理
   let extra=0;
-  if(S.type==='ring_tab')extra=Math.max(extra,earRadius()*1.7);
+  if(S.type==='ring_tab'){ // 还没种孔时按默认孔径估，否则按最大的那个挂环留出画板余量
+    const ds=(S.holeList||[]).map(h=>holeDia(h));
+    const dEst=ds.length?Math.max(...ds):(+S.holeDefaultD||LOOP_DEFAULT_D);
+    const rEst=ds.length?Math.max(...(S.holeList||[]).map(h=>earRadiusOf(h))):earRadius(dEst);
+    extra=Math.max(extra,rEst*1.7);
+  }
   if(S.type==='stand')extra=Math.max(extra,px(+$('tabH').value));
   if(S.type==='korotto')extra=Math.max(extra,px(4));
   const offXpx=px(S.imgOffX||0), offYpx=px(S.imgOffY||0);
   const cushion=Math.max(Math.abs(offXpx),Math.abs(offYpx));
   const smLv=+$('smooth').value;
-  const closeR=px(Math.max(+$('gapClose').value||0,smLv>=4?(smLv===4?3:6):0))/2; // 클로징(틈 좁히기/둥글리기 4~5) 팽창 반지름
-  S.pad=Math.ceil(offPad+6+extra+cushion+closeR+2); // 팽창이 판 가장자리에 눌려 잘리지 않도록
+  const closeR=px(Math.max(+$('gapClose').value||0,smLv>=4?(smLv===4?3:6):0))/2; // 闭运算（收缝/倒圆 4~5 档）的膨胀半径
+  S.pad=Math.ceil(offPad+6+extra+cushion+closeR+2); // 避免膨胀被画板边缘压住而截断
   const baseNeed=standHasBase()?(baseStripW()+px(8)):0;
   S.pW=Math.max(S.W+S.pad*2,Math.ceil(baseNeed));
   S.pcH=S.H+S.pad*2;
-  S.pH=S.pcH+(standHasBase()?Math.ceil(px(4)+baseStripH()+px(5)):0); // 받침 아래 5mm 여백 — 잘려 보임 방지
+  S.pH=S.pcH+(standHasBase()?Math.ceil(px(4)+baseStripH()+px(5)):0); // 底座下方 5mm 留白 — 防止看起来被切掉
   S.boardOn=$('boardOn').checked&&+$('boardW').value>=10&&+$('boardH').value>=10;
-  if(S.boardOn){ // 대지 크기 고정: 문서 = 주문 사이즈 (인쇄소 규격)
-    S.pW=Math.max(Math.round(px(+$('boardW').value)),standHasBase()?Math.ceil(baseNeed):0); // 스탠드 받침이 폭보다 넓으면 확장
+  if(S.boardOn){ // 固定画板尺寸：文档 = 下单尺寸（印厂规格）
+    S.pW=Math.max(Math.round(px(+$('boardW').value)),standHasBase()?Math.ceil(baseNeed):0); // 支架底座比宽度更宽时扩展
     S.pcH=Math.round(px(+$('boardH').value));
-    S.pH=S.pcH+(standHasBase()?Math.ceil(px(4)+baseStripH()+px(5)):0); // 받침은 대지 아래에 별도 배치 (본체 대지는 지정 크기 유지)
+    S.pH=S.pcH+(standHasBase()?Math.ceil(px(4)+baseStripH()+px(5)):0); // 底座单独放在画板下方（主体画板保持指定尺寸）
   }
   S.xImg=Math.round((S.pW-S.W)/2)+offXpx;
   S.yImg=(S.boardOn?Math.round((S.pcH-S.H)/2):S.pad)+offYpx;
@@ -261,7 +270,7 @@ function prepareSource(){
 function buildMask(){
   const th=+$('thresh').value,mode=$('bgmode').value;
   const key=mode+'|'+th+'|'+S.pW+'x'+S.pcH+'|'+(S._srcStamp||0);
-  if(S._maskCache&&S._maskCache.key===key)return S._maskCache.mask.slice(); // 감도·모드 불변이면 재사용 (둥글리기 등 조작 시 픽셀 스캔 스킵)
+  if(S._maskCache&&S._maskCache.key===key)return S._maskCache.mask.slice(); // 灵敏度·模式未变则复用（倒圆等操作时跳过像素扫描）
   const d=S.srcImageData.data;
   const m=new Uint8Array(S.pW*S.pcH);
   for(let i=0,p=0;i<d.length;i+=4,p++){
@@ -272,9 +281,9 @@ function buildMask(){
   return m;
 }
 function bboxOf(m){let a=S.pW,b=S.pcH,c=0,e=0,f=false;for(let y=0;y<S.pcH;y++)for(let x=0;x<S.pW;x++)if(m[y*S.pW+x]){f=true;if(x<a)a=x;if(x>c)c=x;if(y<b)b=y;if(y>e)e=y;}return f?{minX:a,minY:b,maxX:c,maxY:e}:null;}
-let _mcD=null; // morphClose 전용 EDT 스크래치 (내부에서 순차 사용·즉시 폐기라 재사용 안전)
-function morphClose(mask,W,H,r){ // 팽창 후 침식: 좁은 만(灣) 홈을 메움. 원본 픽셀은 항상 보존.
-  // 캔버스 벽 근처 경계 아티팩트 방지: 반지름+2 가상 배경 테두리를 두르고 계산 (팽창이 벽에 눌려 침식이 못 돌아오는 '들러붙음' 차단)
+let _mcD=null; // morphClose 专用 EDT 暂存区（内部顺序使用、用完即弃，可安全复用）
+function morphClose(mask,W,H,r){ // 先膨胀后腐蚀：填平狭窄的海湾状凹槽。原始像素始终保留。
+  // 防止画布边缘的边界伪影：外圈加 半径+2 的虚拟背景边框后计算（阻断膨胀被墙压住、腐蚀回不来的"粘连"）
   const p=Math.ceil(r)+2;
   const W2=W+p*2,H2=H+p*2;
   const pm=new Uint8Array(W2*H2);
@@ -285,7 +294,7 @@ function morphClose(mask,W,H,r){ // 팽창 후 침식: 좁은 만(灣) 홈을 �
   for(let i=0;i<W2*H2;i++)dil[i]=dOut[i]<=r?1:0;
   const inv=new Uint8Array(W2*H2);
   for(let i=0;i<W2*H2;i++)inv[i]=dil[i]?0:1;
-  const dIn=edt2d(inv,W2,H2,_mcD); // dOut은 dil 생성 후 불필요 — 같은 스크래치 재사용
+  const dIn=edt2d(inv,W2,H2,_mcD); // dOut 在生成 dil 之后不再需要 — 复用同一暂存区
   const out=new Uint8Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
     const j=(y+p)*W2+(x+p);
@@ -293,7 +302,7 @@ function morphClose(mask,W,H,r){ // 팽창 후 침식: 좁은 만(灣) 홈을 �
   }
   return out;
 }
-function floodOutside(mask,W,H){ // 테두리에서 배경 flood — 바깥과 연결된 배경 표시
+function floodOutside(mask,W,H){ // 从边缘向外对背景做 flood — 标记与外部连通的背景
   const out=new Uint8Array(W*H);
   const qx=new Int32Array(W*H),qy=new Int32Array(W*H);let head=0,tail=0;
   const push=(x,y)=>{const i=y*W+x;if(!mask[i]&&!out[i]){out[i]=1;qx[tail]=x;qy[tail++]=y;}};
@@ -306,13 +315,13 @@ function floodOutside(mask,W,H){ // 테두리에서 배경 flood — 바깥과 �
   }
   return out;
 }
-function fillClosingArtifacts(closed,orig,W,H){ // 클로징이 만(灣)의 입구만 막아 생긴 갇힌 구멍을 마저 메움
-  // 원본에선 바깥과 연결됐던 영역(origOutside)이 클로징 후 갇혔다면(closedOutside 아님) → 인위적 구멍 → 채움
+function fillClosingArtifacts(closed,orig,W,H){ // 补掉因闭运算只封住海湾入口而产生的封闭空洞
+  // 原图中与外部连通的区域(origOutside)若在闭运算后被困住(不在 closedOutside) → 属于人造空洞 → 填充
   const origOut=floodOutside(orig,W,H);
   const closedOut=floodOutside(closed,W,H);
   for(let i=0;i<W*H;i++)
     if(!closed[i]&&!closedOut[i]&&origOut[i])closed[i]=1;
-  return closed; // 원본부터 진짜 구멍(도넛)은 origOut=0이라 보존
+  return closed; // 原图本身就是真孔（甜甜圈），origOut=0，予以保留
 }
 function fillSmallHoles(mask,W,H,maxAreaPx){
   if(maxAreaPx<=0)return {filled:0,total:0};
@@ -350,7 +359,7 @@ function fillSmallHoles(mask,W,H,maxAreaPx){
 }
 
 function countStickers(mask,W,H,minAreaPx){
-  const label=new Uint8Array(W*H); // 방문 여부만
+  const label=new Uint8Array(W*H); // 仅记录是否访问过
   let count=0;
   for(let i=0;i<W*H;i++){
     if(mask[i]&&!label[i]){
@@ -378,27 +387,114 @@ function korottoFlatten(mask,W,H,bb,flatHpx){
   stampRect(mask,W,H,minX,yFlat,maxX,bb.maxY);
   return {minX,maxX,yFlat};
 }
+// ===== 钥匙孔 =====
+// holeList 保存以图像为基准的 mm 坐标。DPI·画板尺寸·图像位移变化后
+// 仍保持相同的实物位置，只在计算时转换为画布 px。
+function newHoleId(){S._holeSeq=(S._holeSeq||0)+1;return 'h'+S._holeSeq;}
+// 多设计图片只给「第一个设计」自动播种：阅读顺序 = 纵向重叠的设计算同一行，行内从左到右。
+// 不能只按 minY 排 —— 大小悬殊时大设计的 minY 更高，会误选大设计而不是最左边那个。
+// 设计划分用 keyringSubjectsOf（含合并/防误并逻辑），拿不到时退回传入的 comps。
+function keyringReadOrder(list){
+  const items=(list||[]).slice().sort((a,b)=>a.minY-b.minY);
+  const rows=[];
+  for(const c of items){
+    const h=c.maxY-c.minY;
+    const row=rows.find(r=>{
+      const ov=Math.min(r.y1,c.maxY)-Math.max(r.y0,c.minY);
+      return ov>Math.min(r.h,h)*0.5;
+    });
+    if(row){row.items.push(c);row.y0=Math.min(row.y0,c.minY);row.y1=Math.max(row.y1,c.maxY);row.h=row.y1-row.y0;}
+    else rows.push({y0:c.minY,y1:c.maxY,h,items:[c]});
+  }
+  return rows.flatMap(r=>r.items.sort((a,b)=>a.minX-b.minX));
+}
+function keyringFirstComp(comps){
+  let list=(comps||[]);
+  if(typeof keyringSubjectsOf==='function'&&S&&S.srcMaskData){
+    const kr=keyringSubjectsOf(S);
+    if(kr&&kr.length)list=kr;
+  }
+  return keyringReadOrder(list)[0]||null;
+}
+function seedHoles(comps){
+  const d=+S.holeDefaultD||HOLE_DEFAULT_D;
+  S.holeList=[keyringFirstComp(comps)].filter(Boolean).map(c=>{
+    const r=px(d/2);
+    const ax=(c.minX+c.maxX)/2;
+    const ay=Math.min(c.minY+r+px(3.5),(c.minY+c.maxY)/2);
+    return {id:newHoleId(),d,x:(ax-S.xImg)/S.pxmm,y:(ay-S.yImg)/S.pxmm,auto:true};
+  });
+  S._holesInit=true;
+}
+// 挂环模式：只给第一个设计生成一个挂环孔。位置坐在该设计顶边上（挂环约 45% 嵌入图形），
+// 存的是图像基准的 mm 坐标，所以换 DPI·改画板尺寸后孔位仍跟着图形走。
+function seedLoopHoles(comps){
+  const d=+S.holeDefaultD||LOOP_DEFAULT_D;
+  const w=+S.holeDefaultW||LOOP_DEFAULT_W;
+  const er=earRadius(d,w);
+  const off=px(+$('offset').value);
+  S.holeList=[keyringFirstComp(comps)].filter(Boolean).map(c=>{
+    const ax=(c.minX+c.maxX)/2, ay=c.minY-off-er*0.55;
+    return {id:newHoleId(),d,w,x:(ax-S.xImg)/S.pxmm,y:(ay-S.yImg)/S.pxmm,auto:true,loop:true};
+  });
+  S._holesInit=true;
+}
+// 挂环互不重叠：把某个孔改大后，相邻挂环可能相切甚至粘连成一片。
+// 这里做最小位移的分离 — 选中的孔不动，让没选中的邻居让开，避免刀线粘成一个连体挂环。
+function separateLoopHoles(){
+  const sel=S.selSet||new Set();
+  const list=(S.holeList||[]).map((h,i)=>({
+    i,x:S.xImg+px(+h.x||0),y:S.yImg+px(+h.y||0),r:earRadiusOf(h),
+  }));
+  for(let iter=0;iter<6;iter++){
+    let moved=false;
+    for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){
+      const A=list[a],B=list[b],need=A.r+B.r+px(0.6);
+      let dx=B.x-A.x,dy=B.y-A.y;const d=Math.hypot(dx,dy);
+      if(d>=need)continue;
+      const ux=d>1e-6?dx/d:1,uy=d>1e-6?dy/d:0;
+      if(sel.has(A.i)&&!sel.has(B.i)){B.x=A.x+ux*need;B.y=A.y+uy*need;}
+      else if(sel.has(B.i)&&!sel.has(A.i)){A.x=B.x-ux*need;A.y=B.y-uy*need;}
+      else{const p2=(need-d)/2;A.x-=ux*p2;A.y-=uy*p2;B.x+=ux*p2;B.y+=uy*p2;}
+      moved=true;
+    }
+    if(!moved)break;
+  }
+  for(const it of list){
+    const h=S.holeList[it.i];if(!h)continue;
+    h.x=(it.x-S.xImg)/S.pxmm;h.y=(it.y-S.yImg)/S.pxmm;
+  }
+}
+function syncHolesFromList(){
+  S.holes=(S.holeList||[]).map((h,i)=>{
+    const d=+h.d>0?+h.d:(+S.holeDefaultD||LOOP_DEFAULT_D);
+    const w=+h.w>0?+h.w:LOOP_DEFAULT_W; // 壁厚也随孔带到渲染/导出，别让别的孔共用面板值
+    const x=S.xImg+px(+h.x||0),y=S.yImg+px(+h.y||0);
+    return {id:h.id||('h'+(i+1)),d,w,x,y,ax:x,ay:y,auto:!!h.auto};
+  });
+}
 let timer=null;
 function recompute(reposition,delay){
-  if(reposition)S._srcStamp=(S._srcStamp||0)+1; // 소스가 바뀌는 경로(재배치·이미지 로드·DPI 등)는 마스크 캐시 무효화
+  if(reposition)S._srcStamp=(S._srcStamp||0)+1; // 源变化的路径（重排·加载图像·DPI 等）都会使蒙版缓存失效
   clearTimeout(timer);$('spin').style.display='inline';
   timer=setTimeout(()=>{
     computeCore(reposition);
-    $('spin').style.display='none';fitAndRender();updateInfo();
+    if(typeof flushPendingSpread==='function')flushPendingSpread(); // 上传图像后的多主体间距：拿到蒙版后立刻拉开
+    $('spin').style.display='none';fitAndRender();updateInfo();updateSizePanel(); // 几何变了就刷新尺寸面板，避免标注显示冻结旧值
   },delay||30);
 }
 function computeCore(reposition){
     prepareSource();
     let mask=buildMask();
-    S.srcMaskData=mask.slice(); // 보정(틈 좁히기·구멍 메우기·평탄화) 전 원본 실루엣 — 백판·디자인 배경 제거 기준
+    S.srcMaskData=mask.slice(); // 修正（收缝·填孔·压平）之前的原始轮廓 — 白墨·设计背景去除的基准
     const smLevel=+$('smooth').value;
-    const smoothCloseMm=smLevel>=4?(smLevel===4?3:6):0; // 둥글리기 4단계=3mm, 5단계=6mm 클로징
+    const smoothCloseMm=smLevel>=4?(smLevel===4?3:6):0; // 倒圆 4 档=3mm，5 档=6mm 闭运算
     const gapMm=Math.max(+$('gapClose').value||0,smoothCloseMm);
     const closeKey=(S._srcStamp||0)+'|'+S.pW+'x'+S.pcH+'|'+$('thresh').value+'|'+$('bgmode').value+'|'+gapMm+'|'+($('fillHoles').checked?$('fillHolesMax').value:'x');
     if(gapMm>0&&S._closeCache&&S._closeCache.key===closeKey){
-      mask=S._closeCache.mask.slice(); // 동일 입력 — 인물별 클로징 결과 재사용 (여백·둥글리기 하위 조작 시 큰 절감)
+      mask=S._closeCache.mask.slice(); // 输入相同 — 复用逐人物闭运算结果（调整留白·倒圆时节省大量时间）
     }else if(gapMm>0){
-      // 인물(연결성분)별로 따로 클로징 — 서로 다른 인물이 붙어버리는 융합 방지
+      // 按人物（连通分量）分别闭运算 — 防止不同人物被粘成一体
       const r=px(gapMm)/2;
       const lcG=labelComponents(S.srcMaskData,S.pW,S.pcH,4);
       if(lcG.comps.length>1){
@@ -419,7 +515,7 @@ function computeCore(reposition){
         S._closeCache={key:closeKey,mask:out.slice()};
       }else{
         mask=morphClose(mask,S.pW,S.pcH,r);
-        mask=fillClosingArtifacts(mask,S.srcMaskData,S.pW,S.pcH); // 입구만 막힌 만(灣) → 갇힌 구멍 방지
+        mask=fillClosingArtifacts(mask,S.srcMaskData,S.pW,S.pcH); // 只被堵住入口的海湾 → 防止形成封闭空洞
         S._closeCache={key:closeKey,mask:mask.slice()};
       }
     }
@@ -436,51 +532,69 @@ function computeCore(reposition){
         if(kf)S.korottoComps.push({comp:c,kf});
       }
     }
-    S.artMaskData=mask.slice(); // 화이트 레이어용 (코롯토는 평탄화된 바닥까지 포함)
+    S.artMaskData=mask.slice(); // 供白墨层使用（不倒翁包含压平后的底部）
     S.stickerCount=(S.type==='sheet')?countStickers(mask,S.pW,S.pcH,px(2)*px(2)):0;
     S.rawBbox=bboxOf(mask);
     const bb=S.rawBbox;
     if(!bb){S.loops=[];S.baseLoops=[];S.mainMaskData=null;S.artMaskData=null;return;}
     const cxC=(bb.minX+bb.maxX)/2;
     if(S.type==='ring_hole'){
-      const pc2=personComps(S.artMaskData);
-      const comps=pc2.comps.length?pc2.comps:[{minX:bb.minX,minY:bb.minY,maxX:bb.maxX,maxY:bb.maxY}];
-      const hr=px((+$('hd').value)/2);
-      S.holes=comps.map((c,i)=>{ // 인원별 타공 (위쪽 중앙 자동 + 개별 드래그 오프셋)
-        const o=S.holeOffs[i]||{x:0,y:0};
-        const ax=(c.minX+c.maxX)/2,ay=Math.min(c.minY+hr+px(3.5),(c.minY+c.maxY)/2);
-        return {x:ax+px(o.x||0),y:ay+px(o.y||0),ax,ay};
-      });
+      let comps=null; // 钥匙扣按「设计」播种：小设计不并入大设计、点接触设计不拆开
+      if(typeof isKeyringItem==='function'&&isKeyringItem(S))comps=keyringSubjectsOf(S);
+      else{const pc2=personComps(S.artMaskData);comps=pc2.comps;}
+      if(!comps||!comps.length)comps=[{minX:bb.minX,minY:bb.minY,maxX:bb.maxX,maxY:bb.maxY}];
+      if(!S._holesInit)seedHoles(comps); // 仅在首次计算时按设计自动生成孔 — 之后的增删移动原样保留
+      syncHolesFromList();
+      if(typeof refreshHoleUI==='function')refreshHoleUI();
     }
     if(!hasHole())S.holes=[];
     const off=px(+$('offset').value);
     let tabCx=cxC,tabWfinalPx=0;
     S._earStamps=null;
     if(S.type==='ring_tab'){
-      const erFinal=earRadius(); // 귀는 여백 팽창 '이후' 형상에 최종 크기로 직접 찍음 — 벽 두께가 여백과 완전 분리
-      const pc=personComps(mask);
-      const comps=pc.comps.length?pc.comps:[{minX:bb.minX,minY:bb.minY,maxX:bb.maxX,maxY:bb.maxY}];
-      S.holes=[];S._earStamps=[];
+      let comps=null; // 与打孔一致：按「设计」播种挂环，保证每个设计各一个
+      if(typeof isKeyringItem==='function'&&isKeyringItem(S))comps=keyringSubjectsOf(S);
+      else{const pc=personComps(mask);comps=pc.comps;}
+      if(!comps||!comps.length)comps=[{minX:bb.minX,minY:bb.minY,maxX:bb.maxX,maxY:bb.maxY}];
+      if(!S._holesInit)seedLoopHoles(comps); // 首次按设计各生成一个挂环孔 — 之后的增删·移动·改径原样保留
+      // 去掉矩形颈后，圆环必须自己"长"在图案上：按该列的真实图案顶边定位（不是组件外接框），
+      // 圆形·异形图案两侧才不会悬空。保持不变时跳过，否则会跟"互相让开"来回打架。
+      // 手动拖过的孔（auto=false）位置一律不动。
+      const topAt=x=>{const xi=Math.round(x);if(xi<0||xi>=S.pW)return -1;
+        for(let y=0;y<S.pcH;y++)if(mask[y*S.pW+xi])return y;return -1;};
+      separateLoopHoles(); // 孔改大后相邻挂环可能粘连 → 让未选中的邻居让开
+      S.holeList.forEach(h=>{
+        if(!h.auto)return;
+        const d=holeDia(h),w=holeWall(h);
+        if(h._autoD===d&&h._autoW===w)return;
+        const t2=topAt(S.xImg+px(+h.x||0)); // 原始图案顶边；留白膨胀后还要再向外 off
+        if(t2<0)return;
+        h._autoD=d;h._autoW=w;
+        h.y=(t2-off-earRadius(d,w)*0.55-S.yImg)/S.pxmm;
+      });
+      syncHolesFromList();
+      S._earStamps=[];
       S._earClamped=false;
-      comps.forEach((c,i)=>{ // 인원별로 각자 고리 — 칼선(아크릴 가장자리) 위에 앉음
-        const o=S.earOffs[i]||{x:0,y:0};
-        const ax=(c.minX+c.maxX)/2,ay=c.minY-off-erFinal*0.55;
-        let ex=ax+px(o.x||0),ey=ay+px(o.y||0);
-        const m3=erFinal+3; // 고리가 대지 밖으로 잘리지 않게 안쪽으로 클램프 (그림에 더 깊이 박힘)
+      S.holes.forEach((h,i)=>{ // 每个孔 = 一个挂环，孔径·壁厚·位置各自独立
+        const er=earRadiusOf(h);
+        let ex=h.x,ey=h.y;
+        const m3=er+3; // 把挂环向内夹紧，避免被画板切掉（会更深地嵌入图形）
         const ex2=Math.min(Math.max(ex,m3),S.pW-m3);
         const ey2=Math.min(Math.max(ey,m3),S.pcH-m3);
         if(ex2!==ex||ey2!==ey)S._earClamped=true;
-        ex=ex2;ey=ey2;
-        S._earStamps.push({ex,ey,er:erFinal,reachY:c.minY-off+px(2)});
-        S.holes.push({x:ex,y:ey,ax,ay});
+        h.x=ex2;h.y=ey2;
+        // 夹紧结果写回 holeList，否则下次拖动时孔位会突然跳回去
+        if(S.holeList[i]){S.holeList[i].x=(ex2-S.xImg)/S.pxmm;S.holeList[i].y=(ey2-S.yImg)/S.pxmm;}
+        S._earStamps.push({ex:ex2,ey:ey2,er}); // 只盖圆环 — 下方不再拉矩形颈
       });
+      if(typeof refreshHoleUI==='function')refreshHoleUI();
     }
     S.standComps=null;S._tabStamps=null;
     if(S.type==='stand'){
       const lc=personComps(mask);
       const all=lc.comps.length?lc.comps:[{id:0,minX:bb.minX,minY:bb.minY,maxX:bb.maxX,maxY:bb.maxY}];
       all.forEach((c,i)=>{c.__i=i;});
-      // 받침을 그림에서 가져오는 모드: 조각 하나를 받침으로 빼고 나머지에만 촉을 붙인다
+      // 从图中取底座模式：抽出一块碎片作底座，其余部分才加插舌
       let comps=all,baseIdx=-1;
       S.baseArt=null;S._baseBoss=null;S._baseWarn=null;S.baseUp=null;
       if(baseSrcMode()==='art'){
@@ -496,14 +610,14 @@ function computeCore(reposition){
       const tWfinal=px(+$('tabW').value),tH=px(+$('tabH').value),overlap=Math.max(2,px(0.5));
       tabWfinalPx=tWfinal;
       S.tabConnectOK=true;
-      S._tabStamps=[]; // 촉은 여백 팽창·필렛이 끝난 뒤 최종 크기로 찍음 (부속 = 설정값 그대로, 본체 옵션과 무연동)
-      comps.forEach((c,i)=>{ // 인원별로 각자 촉 (왼쪽부터 1,2,3…)
+      S._tabStamps=[]; // 插舌在留白膨胀·倒圆结束之后按最终尺寸盖印（配件 = 设定值本身，与主体选项无关）
+      comps.forEach((c,i)=>{ // 每个角色各自的插舌（从左起 1,2,3…）
         const o=S.tabOffs[c.__i]||{x:0,y:0};
         const isOn=all.length>1?((x,y)=>lc.labels[y*S.pW+x]===c.id):((x,y)=>!!mask[y*S.pW+x]);
-        const anc=bottomTabAnchor(isOn,S.pW,S.pcH,c,tWfinal); // 발끝이 아니라 촉을 받칠 수 있는 넓은 구간 아래
+        const anc=bottomTabAnchor(isOn,S.pW,S.pcH,c,tWfinal); // 不是脚尖，而是能托住插舌的较宽区间的下方
         c.autoCx=anc.cx;c.autoY=anc.y;
         c.tabCx=c.autoCx+px(o.x||0);
-        c.attachY=Math.max(c.minY+px(2),Math.min(c.maxY,anc.y+px(o.y||0))); // 구간의 국소 바닥에서 시작. 위로 드래그하면 엉덩이·몸통 쪽까지
+        c.attachY=Math.max(c.minY+px(2),Math.min(c.maxY,anc.y+px(o.y||0))); // 从该区间的局部底部开始。向上拖可延伸到臀部·躯干
         if(!checkTabOverlap(S.artMaskData,S.pW,S.pcH,c.tabCx,tWfinal,c.attachY-overlap,c.maxY))S.tabConnectOK=false;
         S._tabStamps.push({x0:c.tabCx-tWfinal/2,y0:c.attachY-overlap,x1:c.tabCx+tWfinal/2,y1:c.maxY+off+tH});
       });
@@ -515,41 +629,42 @@ function computeCore(reposition){
       if(baseIdx>=0){
         const plan=planBaseArt(all[baseIdx],lc.labels,comps,tWfinal,px(+$('acr').value));
         S.baseArt=plan;
-        if(plan.boss.length)S._baseBoss=plan.boss; // 슬롯 주변 살 붙이기 — 촉과 같은 시점에 찍는다
+        if(plan.boss.length)S._baseBoss=plan.boss; // 插槽周围加肉 — 与插舌同一时机盖印
       }
     }
-    S.mainMaskData=mask; // 칼선용 (고리·촉 포함 최종 실루엣)
+    S.mainMaskData=mask; // 供刀线使用（含挂环·插舌的最终轮廓）
+    S._maskStamp=(S._maskStamp||0)+1; // 蒙版版本号：尺寸标注的刀线避让缓存靠它失效
     const sm=+$('smooth').value;
     let D,T;
-    if(off<0){D=signedDist2d(mask,S.pW,S.pcH);T=off;} // 마이너스: 그림 안쪽으로 파고드는 등고선
+    if(off<0){D=signedDist2d(mask,S.pW,S.pcH);T=off;} // 负值：向图形内部挖入的等值线
     else{D=edt2d(mask,S.pW,S.pcH);T=Math.max(0.75,off);}
-    if(S._earStamps&&S._earStamps.length){ // 귀 스탬프: 여백 팽창이 끝난 형상에 최종 반지름으로 (여백·틈좁히기와 무연동)
+    if(S._earStamps&&S._earStamps.length){ // 耳朵盖印：在留白膨胀结束后的形态上按最终半径（与留白·收缝无关）
       const MT2=new Uint8Array(S.pW*S.pcH);
       for(let i=0;i<MT2.length;i++)MT2[i]=D[i]<=T?1:0;
       for(const e2 of S._earStamps){
-        stampCircle(MT2,S.pW,S.pcH,e2.ex,e2.ey,e2.er);
-        stampRect(MT2,S.pW,S.pcH,e2.ex-e2.er*0.65,e2.ey,e2.ex+e2.er*0.65,e2.reachY);
+        stampCircle(MT2,S.pW,S.pcH,e2.ex,e2.ey,e2.er); // 挂环 = 一个圆，不额外拉出矩形
       }
       D=edt2d(MT2,S.pW,S.pcH);T=0.5;
     }
-    const fil=px(+$('cornerRound').value||0); // 꼭지점 최소 반경 (칼날이 굴러갈 수 있는 곡률)
+    const fil=px(+$('cornerRound').value||0); // 顶点最小半径（刀轮能滚过的曲率）
     if(fil>=1){
       let MT=new Uint8Array(S.pW*S.pcH);
-      for(let i=0;i<MT.length;i++)MT[i]=D[i]<=T?1:0; // 오프셋 결과를 이진화
+      for(let i=0;i<MT.length;i++)MT[i]=D[i]<=T?1:0; // 把偏移结果二值化
       const filKey=(S._srcStamp||0)+'|'+S.pW+'x'+S.pcH+'|'+$('thresh').value+'|'+$('bgmode').value+'|'+$('gapClose').value+'|'+$('smooth').value+'|'+$('offset').value+'|'+fil.toFixed(2)+'|'+($('fillHoles').checked?$('fillHolesMax').value:'x')
-        +'|'+S.type+'|'+$('hd').value+'|'+$('wall').value+'|'+JSON.stringify(S.earOffs||{}); // 귀는 필렛 '입력'에 포함 — 부속 크기·위치 변경 시 캐시 무효화
+        +'|'+S.type+'|'+$('hd').value+'|'+$('wall').value+'|'+JSON.stringify(S.earOffs||{})
+        +'|'+JSON.stringify((S.holeList||[]).map(h=>[+h.x||0,+h.y||0,+h.d||0,+h.w||0])); // 耳朵·挂环孔（含壁厚）参与倒圆"输入" — 尺寸·位置变化时缓存失效
       if(S._filCache&&S._filCache.key===filKey)MT=S._filCache.mask.slice();
       else{
-        MT=filletMask(MT,S.pW,S.pcH,fil); // 인물별 꼭지점 둥글리기 (인물 간 융합 방지)
+        MT=filletMask(MT,S.pW,S.pcH,fil); // 按人物分别倒圆顶点（防止人物间融合）
         S._filCache={key:filKey,mask:MT.slice()};
       }
-      D=edt2d(MT,S.pW,S.pcH);T=0.5; // 필렛된 형상 기준으로 등고선 재정의 (이후 이격 보증도 이 D 기준)
+      D=edt2d(MT,S.pW,S.pcH);T=0.5; // 以倒圆后的形态重新定义等值线（后续间距保证也以此 D 为准）
     }
-    if((S._tabStamps&&S._tabStamps.length)||(S._baseBoss&&S._baseBoss.length)){ // 촉·받침 살: 여백·둥글리기·필렛이 끝난 형상에 최종 크기로
+    if((S._tabStamps&&S._tabStamps.length)||(S._baseBoss&&S._baseBoss.length)){ // 插舌·底座加肉：在留白·倒圆·倒角结束的形态上按最终尺寸做
       const MT3=new Uint8Array(S.pW*S.pcH);
       for(let i=0;i<MT3.length;i++)MT3[i]=D[i]<=T?1:0;
       for(const t2 of (S._tabStamps||[]))stampRect(MT3,S.pW,S.pcH,t2.x0,t2.y0,t2.x1,t2.y1);
-      for(const b2 of (S._baseBoss||[])){ // 캡슐(양끝 둥근 사각) — 각지지 않게
+      for(const b2 of (S._baseBoss||[])){ // 胶囊形（两端为圆角的矩形）— 避免变尖
         const r=b2.h/2;
         stampRect(MT3,S.pW,S.pcH,b2.cx-b2.w/2+r,b2.cy-b2.h/2,b2.cx+b2.w/2-r,b2.cy+b2.h/2);
         stampCircle(MT3,S.pW,S.pcH,b2.cx-b2.w/2+r,b2.cy,r);
@@ -557,7 +672,7 @@ function computeCore(reposition){
       }
       D=edt2d(MT3,S.pW,S.pcH);T=0.5;
     }
-    if(S.plate&&S.plate.tpl==='art'&&S.plate.slotsFrom&&typeof slotLayout==='function'){ // 그림 모양 판: 촉 슬롯은 여백·둥글리기가 끝난 최종 형상에 뚫는다 (여백이 슬롯을 메우지 않게)
+    if(S.plate&&S.plate.tpl==='art'&&S.plate.slotsFrom&&typeof slotLayout==='function'){ // 图形板：插舌插槽开在留白·倒圆结束的最终形态上（防止留白把插槽填掉）
       const MT4=new Uint8Array(S.pW*S.pcH);
       for(let i=0;i<MT4.length;i++)MT4[i]=D[i]<=T?1:0;
       for(const sl of slotLayout(S)){if(sl.edgeNotch)continue;
@@ -567,22 +682,22 @@ function computeCore(reposition){
     }
     let loops=linkLoops(marchingSquares(D,S.pW,S.pcH,T));
     const minP=Math.max(12,off*1.2);
-    loops=loops.filter(l=>l.length>=4&&perim(l)>=minP).map(l=>(sm>0||fil>=1)?chaikin(l,Math.max(sm>0?Math.min(2,sm):0,fil>=1?2:0)):l); // 필렛 시엔 각지게여도 계단 정리
+    loops=loops.filter(l=>l.length>=4&&perim(l)>=minP).map(l=>(sm>0||fil>=1)?chaikin(l,Math.max(sm>0?Math.min(2,sm):0,fil>=1?2:0)):l); // 倒圆模式下即使是直角也做台阶清理
     const smWin=[0,0,px(0.3),px(0.8),px(1.8),px(3.2)][sm]||0;
     const protect=hasHole()&&S.holes.length?S.holes.map(h=>({x:h.x,y:h.y,
-      r:(S.type==='ring_tab'?earRadius()+px(1):px((+$('hd').value)/2)+off+px(1))})):null; // 고리 벽(최종 크기)/타공+여백 보호 반경
-    S._fitProtect=protect||[]; // 피팅(앵커 최소화 포함)에서도 부속 주변은 정밀 유지
-    if(smWin>1)loops=loops.map(l=>smoothLoop(l,smWin,protect,(fil>=1?T:off)>px(0.8)||fil>=1?D:null,S.pW,fil>=1?0.4:Math.max(1,off*0.8))); // 이동평균 + 이격 보증 (필렛 시 필렛 형상 기준)
-    loops=loops.map(untwistLoop); // 최종 안전망 — 자기교차(꼬임) 혹 제거로 단순 루프 보증
-    if(loopsCrossEachOther(loops)){ // 둥글리기가 좁은 간격의 이웃 루프를 서로 겹치게 부풀린 경우 → 합집합으로 재추출
+      r:(S.type==='ring_tab'?earRadiusOf(h)+px(1):holeRPx(h)+off+px(1))})):null; // 挂环壁（最终尺寸）/打孔+留白 的保护半径
+    S._fitProtect=protect||[]; // 拟合（含锚点最小化）时配件周围也保持精确
+    if(smWin>1)loops=loops.map(l=>smoothLoop(l,smWin,protect,(fil>=1?T:off)>px(0.8)||fil>=1?D:null,S.pW,fil>=1?0.4:Math.max(1,off*0.8))); // 移动平均 + 间距保证（倒圆时以倒圆形态为准）
+    loops=loops.map(untwistLoop); // 最终安全网 — 去除自交（打结）与凸瘤，保证简单环
+    if(loopsCrossEachOther(loops)){ // 倒圆把狭窄处的相邻环撑到互相重叠时 → 取并集重新提取
       const m2=scanlineFill(loops,S.pW,S.pcH);
       const D2=edt2d(m2,S.pW,S.pcH);
       loops=linkLoops(marchingSquares(D2,S.pW,S.pcH,0.5)).filter(l=>l.length>=4&&perim(l)>=minP);
       loops=loops.map(l=>chaikin(l,1)).map(l=>smoothLoop(l,3)).map(untwistLoop);
-      toast('✂️ '+t('겹친 칼선을 하나로 합쳤어요'));
+      toast('✂️ '+t('Overlapping cutlines were merged into one'));
     }
     if(S.type==='stand'&&S.standComps&&tabWfinalPx>0){
-      // 여백/둥글리기가 촉 끝을 둥글게 만드는 건 어쩔 수 없는 성질이라, 각 인원의 촉 아랫부분만 각진 사각형으로 갈아끼움
+      // 留白/倒圆使插舌端变圆是无法避免的特性，故把每个角色的插舌下半部换成直角矩形
       loops=loops.map(l=>{
         const i=loopCompIdx(l,S.standComps);if(i<0)return l;
         const c=S.standComps[i];
@@ -593,7 +708,7 @@ function computeCore(reposition){
     if(S.type==='korotto'&&S.korottoComps&&S.korottoComps.length){
       const comps=S.korottoComps.map(k=>k.comp);
       if($('korottoMode').value==='roly'){
-        // 인원별 바닥을 둥근 원호로 — 반지름은 그 인원의 무게중심에서 역산
+        // 把每个角色的底部换成圆弧 — 半径由该角色的重心反推
         const byComp=new Map();
         for(const l of loops){const i=loopCompIdx(l,comps);if(i<0)continue;if(!byComp.has(i))byComp.set(i,[]);byComp.get(i).push(l);}
         const out=loops.slice(),info=[];
@@ -606,7 +721,7 @@ function computeCore(reposition){
         loops=out;
         if(info.length)S.rolyInfo=info;
       }else{
-        // 인원별 바닥을 각각 평평하게 갈아끼움
+        // 把每个角色的底部分别换成平的
         loops=loops.map(l=>{
           const i=loopCompIdx(l,comps);if(i<0)return l;
           const k=S.korottoComps[i];
@@ -617,8 +732,8 @@ function computeCore(reposition){
     }
     S.loops=loops;
     S.baseLoops=[];
-    if(S.type==='stand'&&S.noBase){ /* 받침 없이 — 촉만 */ }
-    else if(S.type==='stand'&&S.baseUp){ // 별도로 올린 받침 그림
+    if(S.type==='stand'&&S.noBase){ /* 无底座 — 仅插舌 */ }
+    else if(S.type==='stand'&&S.baseUp){ // 单独上传的底座图
       S.slotRects=[];
       for(const l of S.baseUp.loops)S.baseLoops.push(l);
       for(const s2 of S.baseUp.slots){
@@ -626,7 +741,7 @@ function computeCore(reposition){
         S.baseLoops.push(rectLoop(s2.cx,s2.cy,s2.w,s2.h));
       }
     }
-    else if(S.type==='stand'&&S.baseArt){ // 받침은 그림 조각의 칼선이 그대로 쓰이고, 슬롯만 뚫는다
+    else if(S.type==='stand'&&S.baseArt){ // 底座直接使用图形碎片的刀线，只开插槽
       S.slotRects=[];
       for(const s2 of S.baseArt.slots){
         S.slotRects.push({i:s2.i,cx:s2.cx,cy:s2.cy,w:s2.w,h:s2.h});
@@ -637,7 +752,7 @@ function computeCore(reposition){
       const baseCY=S.pcH+px(4)+baseH/2;
       const bShape=$('baseShape').value;
       S.slotRects=[];
-      // 받침 겹침 그룹핑 (좌→우) — 겹치거나 1mm 이내로 붙으면 하나의 받침으로 병합
+      // 底座重叠归组（左→右）— 重叠或相距 1mm 以内则合并为一个底座
       const groups=[];
       S.standComps.forEach((c,ci)=>{
         const L=c.tabCx-baseW/2,R=c.tabCx+baseW/2;
@@ -647,15 +762,15 @@ function computeCore(reposition){
       });
       for(const g of groups){
         const gcx=(g.L+g.R)/2,gw=g.R-g.L;
-        if(g.slots.length>1){ // 병합 받침: 알약형(타원 모드)/둥근사각(사각 모드) 하나로
+        if(g.slots.length>1){ // 合并后的底座：统一为一个药丸形（椭圆模式）/圆角矩形（矩形模式）
           const r=bShape==='ellipse'?baseH/2:px(+$('baseRad').value||0);
           S.baseLoops.push(roundedRectLoop(gcx,baseCY,gw,baseH,r));
         }else{
           if(bShape==='ellipse')S.baseLoops.push(ellipseLoop(gcx,baseCY,gw/2,baseH/2));
           else S.baseLoops.push(roundedRectLoop(gcx,baseCY,gw,baseH,px(+$('baseRad').value||0)));
         }
-        const slotLim=Math.max(0,baseH/2-acr/2-px(1.5)); // 앞뒤 벽 최소 1.5mm 보장
-        for(const sl2 of g.slots){ // 슬롯은 각 촉 위치에 — 전역 슬라이더 + 개별 드래그 오프셋
+        const slotLim=Math.max(0,baseH/2-acr/2-px(1.5)); // 保证前后壁至少 1.5mm
+        for(const sl2 of g.slots){ // 插槽落在各插舌位置 — 全局滑块 + 各自拖拽偏移
           const yOff=px((+$('slotOff').value||0)+((S.slotOffs[sl2.i]||{}).y||0));
           const slotY=baseCY+Math.max(-slotLim,Math.min(slotLim,yOff));
           S.slotRects=S.slotRects||[];
@@ -666,7 +781,7 @@ function computeCore(reposition){
     }
 }
 
-function smoothLoop(loop,winPx,protect,D,W,minD){ // 균일 리샘플 + 원형 이동평균. protect=[{x,y,r}] 원형 유지, D+minD 주면 이격 보증(원위치 방향 클램프)
+function smoothLoop(loop,winPx,protect,D,W,minD){ // 均匀重采样 + 圆形移动平均。protect=[{x,y,r}] 保持圆形，给出 D+minD 则保证间距（向原位置方向夹紧）
   if(winPx<=1||loop.length<8)return loop;
   const pts=(loop.length>2&&loop[0][0]===loop[loop.length-1][0]&&loop[0][1]===loop[loop.length-1][1])?loop.slice(0,-1):loop.slice();
   const rs=[];const step=1;let acc=0;rs.push([pts[0][0],pts[0][1]]);
@@ -682,7 +797,7 @@ function smoothLoop(loop,winPx,protect,D,W,minD){ // 균일 리샘플 + 원형 �
   }
   const n=rs.length;if(n<8)return loop;
   const half=Math.max(1,Math.round(winPx/2));
-  const F=10; // 보호 경계 페더(px)
+  const F=10; // 保护边界羽化(px)
   const H2=D?Math.floor(D.length/W):0;
   const sampD=D?((x,y)=>{
     x=Math.max(0,Math.min(W-1.001,x));y=Math.max(0,Math.min(H2-1.001,y));
@@ -694,7 +809,7 @@ function smoothLoop(loop,winPx,protect,D,W,minD){ // 균일 리샘플 + 원형 �
     let sx=0,sy=0,c=0;
     for(let k=-half;k<=half;k++){const q=rs[(i+k+n)%n];sx+=q[0];sy+=q[1];c++;}
     let ax=sx/c,ay=sy/c;
-    if(protect&&protect.length){ // 타공·고리 주변은 원형 보존 — 벽 두께 사수
+    if(protect&&protect.length){ // 打孔·挂环周围保持圆形 — 守住壁厚
       let w=1;
       for(const pr of protect){
         const d=Math.hypot(rs[i][0]-pr.x,rs[i][1]-pr.y);
@@ -703,8 +818,8 @@ function smoothLoop(loop,winPx,protect,D,W,minD){ // 균일 리샘플 + 원형 �
       ax=rs[i][0]+(ax-rs[i][0])*w;ay=rs[i][1]+(ay-rs[i][1])*w;
     }
     if(sampD&&minD&&sampD(ax,ay)<minD){
-      // 그림 침범: 원위치(rs, 항상 이격 만족) 방향으로 스무딩 양을 줄여 클램프
-      // — 기울기 밀기와 달리 반대편으로 넘어갈 수 없어 패스 꼬임이 원천 차단됨
+      // 侵入图形：朝原位置（rs，始终满足间距）方向减小平滑量做夹紧
+      // — 与沿梯度推挤不同，不可能翻到对面，从根本上杜绝路径打结
       const ox=rs[i][0],oy=rs[i][1];
       let lo=0,hi=1,bx=ox,by=oy;
       for(let it=0;it<7;it++){
@@ -720,7 +835,7 @@ function smoothLoop(loop,winPx,protect,D,W,minD){ // 균일 리샘플 + 원형 �
   out.push(out[0]);
   return out;
 }
-function scanlineFill(loops,W,H){ // even-odd 스캔라인 래스터화 — 루프 집합 → 이진 마스크
+function scanlineFill(loops,W,H){ // even-odd 扫描线栅格化 — 环集合 → 二值蒙版
   const m=new Uint8Array(W*H);
   const rows=Array.from({length:H},()=>[]);
   for(const l of loops){
@@ -748,7 +863,7 @@ function scanlineFill(loops,W,H){ // even-odd 스캔라인 래스터화 — 루�
   }
   return m;
 }
-function loopsCrossEachOther(loops){ // 서로 다른 루프 간 교차 여부 (공간 해시)
+function loopsCrossEachOther(loops){ // 不同环之间是否相交（空间哈希）
   if(loops.length<2)return false;
   const cell=14,map=new Map();
   const inter=(p,p2,q,q2)=>{
@@ -783,12 +898,12 @@ function loopsCrossEachOther(loops){ // 서로 다른 루프 간 교차 여부 (
   }
   return false;
 }
-function filletOneMask(sub,cw,ch,fil){ // 단일 성분 필렛: V홈 클로징(fil) + 스파이크 오프닝(fil/2, 머리끝 보존) + 입구 좁은 홈 메우기
+function filletOneMask(sub,cw,ch,fil){ // 单连通分量倒圆：V 型槽闭运算(fil) + 尖刺开运算(fil/2，保留发梢) + 填平入口狭窄的沟
   const sub0=sub.slice();
   let MT=fillClosingArtifacts(morphClose(sub,cw,ch,fil),sub0,cw,ch);
   const inv=new Uint8Array(MT.length);
   for(let i=0;i<MT.length;i++)inv[i]=MT[i]?0:1;
-  const invC=morphClose(inv,cw,ch,Math.max(1,fil*0.5)); // 바깥 뾰족점은 절반 반경만 — 인쇄소가 문제 삼는 건 주로 안쪽 V
+  const invC=morphClose(inv,cw,ch,Math.max(1,fil*0.5)); // 外侧尖点只倒一半半径 — 印厂刁难的通常是内侧 V 形
   for(let i=0;i<MT.length;i++)MT[i]=invC[i]?0:1;
   const bigR=Math.max(fil*3,px(2.5));
   const big=morphClose(MT,cw,ch,bigR);
@@ -796,8 +911,8 @@ function filletOneMask(sub,cw,ch,fil){ // 단일 성분 필렛: V홈 클로징(f
   let has=0;
   for(let i=0;i<MT.length;i++){bay[i]=(big[i]&&!MT[i])?1:0;has+=bay[i];}
   if(has){
-    // 스위치백 홈 판별: '입구 폭' 기준 — 좁은 입구(≤2.6×fil)로 들어가는 주머니만 메움.
-    // 얕고 넓은 물결 굴곡(머리 웨이브)은 입구가 넓어 보존됨
+    // 折返沟判定：以"入口宽度"为准 — 只填入口狭窄(≤2.6×fil)的凹袋。
+    // 浅而宽的水波状起伏（头发波浪）入口较宽，予以保留
     const lcB=labelComponents(bay,cw,ch,4);
     const mouth=new Float64Array(lcB.comps.length+1);
     for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){
@@ -813,7 +928,7 @@ function filletOneMask(sub,cw,ch,fil){ // 단일 성분 필렛: V홈 클로징(f
   }
   return MT;
 }
-function filletMask(MT,W,H,fil){ // 꼭지점 둥글리기 — 인물(연결 성분)별로 각자 적용해 인물 간 융합·다리 방지
+function filletMask(MT,W,H,fil){ // 顶点倒圆 — 按人物（连通分量）各自应用，防止人物间融合·粘连
   const lcF=labelComponents(MT,W,H,4);
   if(lcF.comps.length<=1)return filletOneMask(MT,W,H,fil);
   const out=new Uint8Array(MT.length);
@@ -831,8 +946,8 @@ function filletMask(MT,W,H,fil){ // 꼭지점 둥글리기 — 인물(연결 성
   }
   return out;
 }
-// CMYK PSD 라이터 — 모아 굿즈메이커용 (레이어: RGBA ImageData → CMYK 4채널+알파, 반전 저장)
-// CMYK PSD 라이터 — Adobe Photoshop File Formats Specification 기준 직접 구현
+// CMYK PSD 写入器 — 为 MOA Goods Maker 定制（图层：RGBA ImageData → CMYK 4 通道+Alpha，反相保存）
+// CMYK PSD 写入器 — 按 Adobe Photoshop File Formats Specification 手写实现
 function writeCmykPsd(opt){
   const {width:W,height:H,dpi=300,layers=[]}=opt;
   const chunks=[];
@@ -840,7 +955,7 @@ function writeCmykPsd(opt){
   const be16=v=>{const b=new Uint8Array(2);b[0]=v>>8&255;b[1]=v&255;return b;};
   const be32=v=>{const b=new Uint8Array(4);b[0]=v>>>24;b[1]=v>>>16&255;b[2]=v>>>8&255;b[3]=v&255;return b;};
   const ascii=s=>new Uint8Array([...s].map(c=>c.charCodeAt(0)));
-  // ---- RGBA → CMYK(반전)+A 플레인 ----
+  // ---- RGBA → CMYK(反相) + A 平面 ----
   function planesOf(img){
     const n=img.width*img.height,d=img.data;
     const A=new Uint8Array(n),C=new Uint8Array(n),M=new Uint8Array(n),Y=new Uint8Array(n),K=new Uint8Array(n);
@@ -900,13 +1015,13 @@ function writeCmykPsd(opt){
     const extra=concat([be32(0),be32(0),pasPadded,luni]);
     lp(be32(extra.length));lp(extra);
   }
-  // channel image data (레이어 순서대로, 채널마다 compression0 + raw)
+  // channel image data（按图层顺序，每个通道 compression0 + raw）
   for(const plane of chanDatas){lp(be16(0));lp(plane);}
   let layerInfo=concat(layerParts);
   if(layerInfo.length%2)layerInfo=concat([layerInfo,new Uint8Array(1)]);
   const lm=concat([be32(layerInfo.length),layerInfo,be32(0)]); // + global mask 0
   push(be32(lm.length));push(lm);
-  // ---- Composite (흰 배경 위 레이어 합성) ----
+  // ---- Composite（在白底上合成图层） ----
   const comp={width:W,height:H,data:new Uint8ClampedArray(W*H*4).fill(255)};
   for(const L of layers){
     const img=L.imageData,ox=L.left|0,oy=L.top|0;
@@ -935,7 +1050,7 @@ function writeCmykPsd(opt){
 }
 
 
-function untwistLoop(loop){ // 자기교차(꼬임) 제거 — 교차로 생긴 작은 혹/니들을 잘라내 단순 루프 보증
+function untwistLoop(loop){ // 去自交（打结）— 裁掉交叉产生的小凸瘤/毛刺，保证简单环
   let pts=(loop.length>2&&loop[0][0]===loop[loop.length-1][0]&&loop[0][1]===loop[loop.length-1][1])?loop.slice(0,-1):loop.slice();
   const inter=(p,p2,q,q2)=>{
     const d1x=p2[0]-p[0],d1y=p2[1]-p[1],d2x=q2[0]-q[0],d2y=q2[1]-q[1];
@@ -948,7 +1063,7 @@ function untwistLoop(loop){ // 자기교차(꼬임) 제거 — 교차로 생긴 
   let guard=0;
   while(guard++<12){
     const n=pts.length;if(n<4)break;
-    // 공간 해시로 근접 세그먼트 쌍만 검사
+    // 用空间哈希只检查邻近线段对
     const cell=12,map=new Map();
     for(let i=0;i<n;i++){
       const a=pts[i],b=pts[(i+1)%n];
@@ -965,13 +1080,13 @@ function untwistLoop(loop){ // 자기교차(꼬임) 제거 — 교차로 생긴 
     for(const arr of map.values()){
       for(let a2=0;a2<arr.length&&!hit;a2++)for(let b2=a2+1;b2<arr.length;b2++){
         const i=Math.min(arr[a2],arr[b2]),j=Math.max(arr[a2],arr[b2]);
-        if(j-i<2||(i===0&&j===n-1))continue; // 인접 세그먼트 제외
+        if(j-i<2||(i===0&&j===n-1))continue; // 排除相邻线段
         const X=inter(pts[i],pts[(i+1)%n],pts[j],pts[(j+1)%n]);
         if(X){hit={i,j,X};break outer;}
       }
     }
     if(!hit)break;
-    // 교차점 기준 두 갈래 중 짧은 쪽(혹)을 제거
+    // 以交点为界，去掉两条分支中较短的一侧（凸瘤）
     const {i,j,X}=hit;
     const inside=pts.slice(i+1,j+1);   // i+1..j
     const outside=pts.slice(j+1).concat(pts.slice(0,i+1)); // j+1..i
@@ -981,9 +1096,9 @@ function untwistLoop(loop){ // 자기교차(꼬임) 제거 — 교차로 생긴 
   pts.push(pts[0]);
   return pts;
 }
-function shapeLoop(){ // 현재 설정 기준 도형 오버레이 루프 (px 좌표)
+function shapeLoop(){ // 按当前设置生成形状覆盖环（px 坐标）
   if(!$('shapeOn').checked||!S.img)return null;
-  if(!S.shapePlaced){ // 처음 켜면 그림 중앙
+  if(!S.shapePlaced){ // 首次开启时放在图形中央
     const bb=S.rawBbox;
     S.shapeX=bb?(bb.minX+bb.maxX)/2:S.pW/2;
     S.shapeY=bb?(bb.minY+bb.maxY)/2:S.pcH/2;

@@ -1,4 +1,4 @@
-// 테스트 공용 부트스트랩: jsdom + node-canvas 로 app/index.html 을 띄운다. boot() → {w, NC, captured}
+// 测试用公共引导：用 jsdom + node-canvas 启动 app/index.html。boot() → {w, NC, captured}
 const fs=require('fs'),path=require('path');
 const {JSDOM}=require('jsdom');
 const NC=require('canvas');
@@ -9,7 +9,19 @@ const html=fs.readFileSync(APP,'utf8');
 const js=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).pop();
 const dom=new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g,''),{runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window;
-// canvas 대체: jsdom HTMLCanvasElement → node-canvas 위임 (width/height 세터로 백킹 버퍼 리사이즈)
+w.TextEncoder=w.TextEncoder||TextEncoder;w.TextDecoder=w.TextDecoder||TextDecoder; // Node 22 + 某些 jsdom 版本下全局对象为空
+// 兼容没有 arrayBuffer() 的 jsdom Blob — 用 jsdom FileReader 读取，以保持 jsdom 类型
+if(w.Blob&&!w.Blob.prototype.arrayBuffer){
+  w.Blob.prototype.arrayBuffer=function(){return new Promise((res,rej)=>{
+    const fr=new w.FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsArrayBuffer(this);
+  });};
+}
+if(w.Blob&&!w.Blob.prototype.text){
+  w.Blob.prototype.text=function(){return new Promise((res,rej)=>{
+    const fr=new w.FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsText(this);
+  });};
+}
+// canvas 替换：jsdom HTMLCanvasElement → 委托给 node-canvas（通过 width/height setter 调整后备缓冲）
 const map=new WeakMap();
 const nc=el=>{let c=map.get(el);if(!c){c=NC.createCanvas(el.getAttribute('width')|0||300,el.getAttribute('height')|0||150);map.set(el,c);}return c;};
 const CP=w.HTMLCanvasElement.prototype;
@@ -18,7 +30,7 @@ CP.toDataURL=function(...a){return nc(this).toDataURL(...a);};
 CP.toBlob=function(cb,type){const buf=nc(this).toBuffer(type||'image/png');cb(new w.Blob([buf],{type:type||'image/png'}));};
 Object.defineProperty(CP,'width',{get(){return nc(this).width;},set(v){nc(this).width=v;this.setAttribute('width',v);}});
 Object.defineProperty(CP,'height',{get(){return nc(this).height;},set(v){nc(this).height=v;this.setAttribute('height',v);}});
-// drawImage가 jsdom canvas 요소를 받으면 node-canvas로 바꿔치기
+// drawImage 收到 jsdom canvas 元素时换成 node-canvas
 const CTX=NC.CanvasRenderingContext2D.prototype,origDraw=CTX.drawImage,origPattern=CTX.createPattern;
 const unwrap=i=>(i&&map.has(i))?map.get(i):i;
 CTX.drawImage=function(i,...a){return origDraw.call(this,unwrap(i),...a);};
@@ -31,10 +43,10 @@ w.requestAnimationFrame=f=>setTimeout(f,0);
 w.HTMLElement.prototype.scrollIntoView=function(){};
 let captured=null;
 w.__capture=(blob,name)=>{captured={blob,name};};
-w.setImmediate=setImmediate;w.MessageChannel=MessageChannel; // JSZip 의 비동기 스케줄러가 jsdom 에서 멈추지 않게
-// 라이브러리 로드
+w.setImmediate=setImmediate;w.MessageChannel=MessageChannel; // 避免 JSZip 的异步调度器在 jsdom 中卡住
+// 加载库
 for(const lib of ['ag-psd.js','jszip.js','jspdf.js'])w.eval(fs.readFileSync(path.join(path.dirname(APP),lib),'utf8'));
-// 앱 로드 (saveBlob을 캡처로 교체)
+// 加载应用（把 saveBlob 换成捕获）
 w.eval(js.replace(/^async function saveBlob\(blob,name\)\{/m,'async function saveBlob(blob,name){return __capture(blob,name);/*'+'*/}\nasync function __saveBlobOrig(blob,name){')+'\n;Object.defineProperty(window,"S",{get:()=>S});window.project=project;window.__ok=1;');
 return {w,NC,captured:()=>captured};
 }

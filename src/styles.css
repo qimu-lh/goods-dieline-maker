@@ -1,8 +1,8 @@
   :root{
-    --accent:#ff3d8a;                                   /* 포인트 컬러 (레일 하단에서 선택) */
+    --accent:#ff3d8a;                                   /* 强调色（在步骤轨底部选择） */
     --pink-deep:var(--accent);
-    --pink:#ffb1cf;--milk-2:#ffe6ef;                    /* 포인트 파생색 — color-mix 미지원 브라우저용 고정값 */
-    --milk:#f6f6f8;                                     /* 페이지 바탕 */
+    --pink:#ffb1cf;--milk-2:#ffe6ef;                    /* 强调色的派生色 — 为不支持 color-mix 的浏览器提供的固定值 */
+    --milk:#f6f6f8;                                     /* 页面底色 */
     --ink:#1f1f24;--ink-soft:#8b8b95;--line:#ececf0;--card:#fff;
     --cut:var(--accent);--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
   }
@@ -31,7 +31,12 @@
     text-align:center;color:var(--ink-soft);cursor:pointer;transition:.15s}
   .drop.hover{background:var(--milk-2);border-color:var(--pink-deep)}
   .drop b{color:var(--ink);font-weight:800;font-size:16px;display:block;margin-bottom:6px}
-  canvas#view{max-width:100%;border-radius:14px;touch-action:none;cursor:grab;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
+  /* 画布滚动视口：放大后画布大于窗口时可用滚轮查看四周，缩放只改画布显示比例 */
+  .view-scroll{width:100%;flex:1 1 auto;min-height:0;max-width:100%;overflow:auto;display:flex;align-items:flex-start;padding:2px 0 6px}
+  .view-scroll::-webkit-scrollbar{width:10px;height:10px}
+  .view-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  /* margin:auto：小画布居中；放大超出视口时自动退化为 0，左侧内容仍可滚到 */
+  canvas#view{flex:0 0 auto;margin:auto;max-width:none;border-radius:14px;touch-action:none;cursor:grab;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
   canvas#view.dragging{cursor:grabbing}
   .grp{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
   .grp:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
@@ -60,14 +65,14 @@
   .info{background:var(--milk);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink-soft);line-height:1.6}
   .info b{color:var(--pink-deep)}
   .warn{background:var(--milk-2);border:1px solid var(--line);color:var(--accent);border-radius:10px;padding:9px 12px;font-size:12px;margin-top:8px;display:none}
-  /* 탭 */
+  /* 标签页 */
   .tabs{display:flex;gap:4px;margin-bottom:14px;background:var(--milk);border-radius:12px;padding:4px}
   .tabs button{flex:1;border:0;background:none;border-radius:9px;padding:9px 2px;cursor:pointer;
     font-family:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);transition:.12s}
   .tabs button.on{background:var(--card);color:var(--pink-deep);box-shadow:0 2px 8px rgba(245,116,155,.15)}
   .tabpage{display:none}
   .tabpage.on{display:block}
-  /* 툴팁 */
+  /* 提示气泡 */
   .tip{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
     background:var(--milk-2);color:var(--pink-deep);font-size:11px;font-weight:bold;cursor:help;position:relative;
     margin-left:5px;flex:none;user-select:none}
@@ -80,7 +85,7 @@
   .theme-swatches{display:flex;gap:8px}
   .theme-swatches button{width:18px;height:18px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:.12s;padding:0}
   .theme-swatches button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
-    /* 제목 표시줄 (Electron: 창 버튼은 OS 가 오른쪽에 겹쳐 그림 → 그 영역만큼 비워둠) */
+    /* 标题栏（Electron：窗口按钮由系统画在右侧，故留出该宽度） */
   .titlebar{height:38px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--card);border-bottom:1px solid var(--line);-webkit-app-region:drag;user-select:none;font-size:12px;color:var(--ink-soft)}
   .titlebar .tb-name{display:flex;align-items:center;gap:7px;color:var(--ink);font-size:13px}
   .titlebar .tb-name img{width:18px;height:18px;border-radius:5px}
@@ -135,7 +140,7 @@
 .upd-btn:hover{background:#f7719f}
 .upd-x{background:none;border:none;color:#c76b90;cursor:pointer;font-size:14px;padding:2px 4px;line-height:1}
 .upd-x:hover{color:#8a3d57}
-  /* 아이템 목록 (다중 아이템) */
+  /* item 列表（多 item） */
   .items{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .items .item{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:4px 8px 4px 4px;font:inherit;font-size:12px;cursor:pointer}
   .items .item.on{border-color:var(--accent);background:var(--milk-2);color:var(--accent)}
@@ -145,7 +150,7 @@
   .items .item .x:hover{color:var(--cut)}
   .items .item.add{color:var(--ink-soft);padding:4px 10px}
 
-  /* ===== 위자드 ===== */
+  /* ===== 向导 ===== */
   .rail{background:var(--card);border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
   .rail-steps::before{content:attr(data-lbl);display:block;font-size:11px;color:var(--ink-soft);padding:2px 10px 8px}
   .rail-steps{display:flex;flex-direction:column;gap:2px}
@@ -186,15 +191,27 @@
     .rail-foot .rf-lbl{margin:0}
   }
 
-  /* 캔버스 상단 도구줄 (도안/완성/전체 · 단위) */
+  /* 画布顶部工具条（草稿/完成/总览 · 单位） */
   .stage-top{display:flex;gap:6px;align-items:center;width:100%;font-size:12px;color:var(--ink-soft)}
   .stage-top .sp{flex:1}
   .chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--card);color:var(--ink);cursor:pointer;font-family:inherit}
   .chip.on{background:var(--milk-2);border-color:var(--accent);color:var(--accent)}
   .chip.static{cursor:default;color:var(--ink-soft)}
+  /* 查看缩放：只影响预览显示比例，按钮组固定在工具条里，不随产品尺寸改变布局 */
+  .zoomctl{display:inline-flex;align-items:center;gap:4px}
+  .zoomctl .chip{padding:3px 7px;min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+  .zoomctl .zoomval{min-width:48px}
+  .zoomctl .chip:disabled{opacity:.38;cursor:default}
   .seg{display:flex;gap:6px;margin:0 0 6px}
   .seg button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;padding:6px 0;font:inherit;font-size:12px;cursor:pointer}
   .seg button.on{border-color:var(--accent);color:var(--accent);background:var(--milk-2)}
+  /* 五金档位：自动换行，最后一行两个自动撑满，不留空洞 */
+  .hwseg{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 8px}
+  .hwseg button{flex:1 1 28%;min-width:62px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);border-radius:10px;padding:6px 2px 5px;font:inherit;font-size:11.5px;line-height:1.2;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hwseg button b{display:block;font-weight:700;color:inherit;font-size:11.5px}
+  .hwseg button .s{display:block;font-size:10px;font-weight:400;opacity:.7;margin-top:2px}
+  .hwseg button.on{border-color:var(--accent);color:var(--accent);background:var(--milk-2)}
+  .hwseg button.on .s{opacity:.9}
   body.dark canvas#view{box-shadow:0 0 0 1px var(--line)}
   body.dark #tipBox{background:#3a3a44}
   .kbadge{display:inline-block;font-size:10px;font-weight:700;border-radius:5px;padding:1px 5px;margin-right:2px}
@@ -204,3 +221,40 @@
   #assemblyPresets button .s{display:block;font-size:11px;color:var(--ink-soft);font-weight:400;margin-top:2px}
   #assemblyPresets{grid-template-columns:1fr}
   #plateGroup input[type=number]{width:58px}
+  /* 配件资源库（第 6 步）：原色缩略图，拖拽上画布 */
+  .acc-section{margin-top:9px}
+  .acc-sec-title{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:5px}
+  .acc-sec-title b{font-size:12px;color:var(--ink)}
+  .acc-sec-title .v{margin-left:auto;font-size:11px;min-width:20px}
+  .acc-styles,.acc-colors{display:grid;gap:6px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--milk);max-height:176px;overflow-y:auto}
+  .acc-styles{grid-template-columns:repeat(4,1fr)}
+  .acc-colors{grid-template-columns:repeat(4,1fr);min-height:56px}
+  .acc-tile{border:1.5px solid var(--line);background:var(--card);border-radius:9px;padding:4px 2px;cursor:pointer;text-align:center;user-select:none;overflow:hidden;transition:.12s}
+  .acc-tile:hover{border-color:var(--accent)}
+  .acc-colors .acc-tile{cursor:grab}
+  .acc-colors .acc-tile:active{cursor:grabbing}
+  .acc-tile.on{border-color:var(--accent);background:var(--milk-2);box-shadow:inset 0 0 0 1px var(--accent)}
+  .acc-tile img{display:block;margin:0 auto;width:100%;height:44px;object-fit:contain;pointer-events:none}
+  .acc-tile span{display:block;font-size:9.5px;color:var(--ink-soft);white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
+  .acc-empty{grid-column:1/-1;color:var(--ink-soft);font-size:11px;text-align:center;padding:16px 4px}
+  .acc-selected{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:132px;overflow-y:auto}
+  .acc-pick{display:flex;align-items:flex-start;gap:6px;border:1.5px solid var(--line);background:var(--card);border-radius:9px;padding:4px;cursor:grab;min-width:0}
+  .acc-pick:active{cursor:grabbing}
+  .acc-pick:hover{border-color:var(--accent)}
+  .acc-pick img{width:42px;height:42px;object-fit:contain;flex:0 0 auto;pointer-events:none}
+  .acc-pick .meta{min-width:0;flex:1;text-align:left}
+  .acc-pick b{display:block;font-size:10.5px;color:var(--ink);white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
+  .acc-pick small{display:block;font-size:9.5px;color:var(--ink-soft);white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+  .acc-pick button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;font-size:12px;padding:0 2px}
+  .acc-placed{display:flex;flex-direction:column;gap:4px;max-height:110px;overflow-y:auto}
+  .acc-placed .row{padding:4px 6px;border:1px solid var(--line);border-radius:8px;font-size:11.5px}
+  .acc-placed .row span{min-width:0;overflow-wrap:anywhere;word-break:break-word;line-height:1.3}
+  .acc-placed button{border:0;background:none;color:var(--accent);font:inherit;cursor:pointer;font-size:12px}
+  .acc-size-table{max-height:170px;overflow-y:auto;margin-top:6px}
+  .acc-size-table .row{padding:4px 0;font-size:11.5px;gap:4px}
+  .acc-size-table .row span{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}
+  .acc-size-table input[type=number]{width:50px;padding:4px 5px;font-size:11px}
+  .acc-ctx-menu{position:fixed;z-index:90;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px;min-width:132px}
+  .acc-ctx-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px;padding:8px 10px;border-radius:7px;cursor:pointer}
+  .acc-ctx-menu button:hover{background:var(--milk-2);color:var(--accent)}
+  details summary{cursor:pointer;font-size:12px;color:var(--ink-soft);padding:4px 0}

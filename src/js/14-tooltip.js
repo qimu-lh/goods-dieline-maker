@@ -1,4 +1,4 @@
-// ===== 툴팁 (fixed 위치 — 패널 overflow에 안 잘림) =====
+// ===== 提示气泡（fixed 定位 — 不会被面板 overflow 裁掉） =====
 const tipBox=document.createElement('div');tipBox.id='tipBox';document.body.appendChild(tipBox);
 document.querySelectorAll('.tip').forEach(t=>{
   t.addEventListener('mouseenter',()=>{

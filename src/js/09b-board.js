@@ -1,15 +1,15 @@
-// ===== 대지 배치 (여러 아이템 한 대지) =====
-// 아이템 여러 개를 한 장의 대지에 배치해 미리보고(전체 보기) 한 파일로 내보낸다.
-// 좌표계: 각 아이템의 자기 대지(pW×pH, 0,0 원점)를 대지 위 placement.x/y 만큼 옮겨 놓는다.
-// 기존 내보내기 코드는 docRect() 기준으로 그리므로, 대지 원점을 -placement 로 둔 boardDoc 을 withDoc 에 넣으면
-// 아이템 하나 그리는 코드가 그대로 '대지 위 제자리'에 그려진다.
+// ===== 画板排布（多个 item 共用一个画板） =====
+// 把多个 item 排在一张画板上预览（总览视图）并导出为一个文件。
+// 坐标系：把各 item 自己的画板(pW×pH，原点 0,0)按 placement.x/y 移到画板上。
+// 已有导出代码都以 docRect() 为基准绘制，因此把画板原点设为 -placement 的 boardDoc 传给 withDoc，
+// 就能让'绘制单个 item'的代码原样画在'画板上的正确位置'。
 
 function multiBoardMode(){return project.items.filter(i=>i.img).length>1&&$('multiExp')&&$('multiExp').value==='board';}
 function boardGapPx(){return Math.round(px(Math.max(0,+($('boardGap')&&$('boardGap').value)||3)));}
 function itemsWithImg(){return project.items.filter(i=>i.img&&i.pW>0);}
 
-// 다른 아이템을 현재 아이템처럼 다루기: 패널 값(DOM)까지 그 아이템 것으로 바꿨다가 되돌린다.
-// (계산·내보내기 코드가 아직 $('id') 로 설정을 읽기 때문)
+// 把其他 item 当作当前 item 处理：连面板值(DOM)也切换成该 item 的，再恢复。
+// （因为计算·导出代码目前仍通过 $('id') 读设置）
 function withItem(it,fn){
   const prev=S;if(it===prev)return fn();
   syncSettingsFromDOM(prev);
@@ -19,28 +19,53 @@ function withItem(it,fn){
   finally{S=prev;applySettingsToDOM(prev);}
 }
 
-// 자동 배치: 높은 것부터 선반(shelf) 채우기. 대지 크기 고정이면 그 폭에 맞추고, 아니면 대략 정사각이 되게 폭을 잡는다.
+// item 内容超出自身画板的余量（画板 px，四周）：尺寸标注外扩 + 配件外伸。
+// 画板必须装下这些内容，否则导出文件不完整。
+function itemOverflowBox(it){
+  const o={l:0,t:0,r:0,b:0};
+  withItem(it,()=>{
+    if(typeof tagCanvasMargin==='function'){
+      const E=tagCanvasMargin();
+      if(E>0){o.l=E;o.t=E;o.r=E;o.b=E;}
+    }
+    for(const a of (it.accessories||[])){
+      const key=a.id||accKey(a.style,a.colorId),base=accBaseSize(key),k=it.sizeScale||1;
+      const cx=it.xImg+px(+a.xMm||0),cy=it.yImg+px(+a.yMm||0);
+      const hw=px(base.w*k)/2+px(1),hh=px(base.h*k)/2+px(1);
+      o.r=Math.max(o.r,cx+hw-it.pW);o.b=Math.max(o.b,cy+hh-it.pH);
+      o.l=Math.max(o.l,-(cx-hw));o.t=Math.max(o.t,-(cy-hh));
+    }
+  });
+  return {l:Math.ceil(o.l),t:Math.ceil(o.t),r:Math.ceil(o.r),b:Math.ceil(o.b)};
+}
+
+// 自动排布：按高度从大到小做货架(shelf)填充。画板尺寸固定时按其宽度，否则取约成正方形的宽度。
+// 每个产品的占地 = 自身画板 + 标注/配件的外伸余量，画板自动装下所有产品与尺寸线。
 function autoLayout(){
   const its=itemsWithImg();if(!its.length)return {w:0,h:0};
   const gap=boardGapPx();
+  const ov=its.map(it=>itemOverflowBox(it));
+  const fw=k=>its[k].pW+ov[k].l+ov[k].r, fh=k=>its[k].pH+ov[k].t+ov[k].b;
   const fixed=$('boardOn')&&$('boardOn').checked&&+$('boardW').value>=10&&+$('boardH').value>=10;
   let BW;
   if(fixed)BW=Math.round(px(+$('boardW').value));
   else{
-    const area=its.reduce((a,i)=>a+(i.pW+gap)*(i.pH+gap),0);
-    BW=Math.max(Math.ceil(Math.sqrt(area)*1.15),Math.max.apply(null,its.map(i=>i.pW))+gap*2);
+    const area=its.reduce((a,_,k)=>a+(fw(k)+gap)*(fh(k)+gap),0);
+    BW=Math.max(Math.ceil(Math.sqrt(area)*1.15),Math.max.apply(null,its.map((_,k)=>fw(k)))+gap*2);
   }
-  if(project.sheet.manual&&!(project.sheet.board&&project.sheet.board.fixed!==fixed)){ // 손으로 옮긴 배치는 유지, 대지는 내용에 맞춤
-    const mx=Math.max.apply(null,its.map(i=>i.placement.x+i.pW))+gap,my=Math.max.apply(null,its.map(i=>i.placement.y+i.pH))+gap;
+  if(project.sheet.manual&&!(project.sheet.board&&project.sheet.board.fixed!==fixed)){ // 保留手动拖拽的位置，画板按内容自适应
+    const mx=Math.max.apply(null,its.map((i,k)=>i.placement.x+i.pW+ov[k].r))+gap;
+    const my=Math.max.apply(null,its.map((i,k)=>i.placement.y+i.pH+ov[k].b))+gap;
     project.sheet.board={w:fixed?BW:Math.round(mx),h:fixed?Math.round(px(+$('boardH').value)):Math.round(my),fixed};
     return project.sheet.board;
   }
-  const order=its.slice().sort((a,b)=>b.pH-a.pH);
+  const order=its.map((_,k)=>k).sort((a,b)=>fh(b)-fh(a));
   let x=gap,y=gap,rowH=0,maxX=0;
-  for(const it of order){
-    if(x+it.pW+gap>BW&&x>gap){x=gap;y+=rowH+gap;rowH=0;}
-    it.placement.x=Math.round(x);it.placement.y=Math.round(y);
-    x+=it.pW+gap;rowH=Math.max(rowH,it.pH);maxX=Math.max(maxX,x);
+  for(const k of order){
+    const it=its[k];
+    if(x+fw(k)+gap>BW&&x>gap){x=gap;y+=rowH+gap;rowH=0;}
+    it.placement.x=Math.round(x+ov[k].l);it.placement.y=Math.round(y+ov[k].t); // 产品原点内缩，给左侧/上方的标注留位
+    x+=fw(k)+gap;rowH=Math.max(rowH,fh(k));maxX=Math.max(maxX,x);
   }
   const BH=fixed?Math.round(px(+$('boardH').value)):Math.round(y+rowH+gap);
   project.sheet.board={w:Math.round(fixed?BW:maxX),h:BH,fixed};
@@ -48,11 +73,11 @@ function autoLayout(){
 }
 function boardSize(){return project.sheet.board||autoLayout();}
 function boardDoc(it){const B=boardSize();return {x:-it.placement.x,y:-it.placement.y,w:B.w,h:B.h,part:'all',name:''};}
-function boardOverflow(){ // 고정 대지에서 밖으로 나가는 아이템
+function boardOverflow(){ // 在固定画板上超出边界的 item
   const B=boardSize();return itemsWithImg().filter(i=>i.placement.x+i.pW>B.w||i.placement.y+i.pH>B.h);
 }
 
-// ---- 전체 보기 (미리보기) ----
+// ---- 总览视图（预览） ----
 function renderBoard(){
   const B=autoLayout();if(!B.w){return;}
   const maxW=Math.min(view.parentElement.clientWidth-4,900);
@@ -66,6 +91,7 @@ function renderBoard(){
     withItem(it,()=>{
       const c=withDoc({x:0,y:0,w:S.pW,h:S.pH,part:'all',name:''},()=>layerCanvas('preview'));
       vctx.drawImage(c,it.placement.x*sc,it.placement.y*sc,S.pW*sc,S.pH*sc);
+      if(sizeTagOn()&&it.sizeTag&&it.sizeTag.on)drawSizeTag(vctx,sc,it.placement.x*sc,it.placement.y*sc);
     });
     if(it===S||over.has(it)){
       vctx.strokeStyle=over.has(it)?'#ff2d55':'var(--pink-deep)';vctx.lineWidth=over.has(it)?2:1;
@@ -73,7 +99,7 @@ function renderBoard(){
     }
   }
   const info=$('stageInfo');
-  if(info)info.innerHTML=`${t('전체 보기')} · ${t('대지')} ${tomm(B.w).toFixed(0)}×${tomm(B.h).toFixed(0)}mm · ${itemsWithImg().length}${t('개')}`+(over.size?` · <b style="color:#ff2d55">⚠ ${over.size}${t('개가 대지 밖으로 나가요')}</b>`:'');
+  if(info)info.innerHTML=`${t('Board view')} · ${t('Backing')} ${tomm(B.w).toFixed(0)}×${tomm(B.h).toFixed(0)}mm · ${pcs(itemsWithImg().length)}`+(over.size?` · <b style="color:#ff2d55">⚠ ${over.size}${t(' item(s) exceed the board')}</b>`:'');
 }
 function resetLayout(){project.sheet.manual=false;autoLayout();renderBoard();}
 function setBoardView(on){
@@ -82,8 +108,8 @@ function setBoardView(on){
   renderItemBar();
 }
 
-// ---- 합본 내보내기 ----
-// 대지 크기 캔버스에 아이템별 레이어를 겹친다.
+// ---- 合版导出 ----
+// 在画板尺寸的画布上按 item 叠加图层。
 function boardLayerCanvas(kind){ // kind: 'design'|'cut'|'preview'|'white'
   const B=boardSize();
   const out=document.createElement('canvas');out.width=B.w;out.height=B.h;const g=out.getContext('2d');
@@ -95,15 +121,29 @@ function boardLayerCanvas(kind){ // kind: 'design'|'cut'|'preview'|'white'
   }
   return out;
 }
+// 所有产品的标注外扩最大值（画板 px）——合版 PSD 画布与预览 PNG 外扩共用
+function boardTagMargin(){
+  return itemsWithImg().reduce((m,it)=>Math.max(m,withItem(it,()=>typeof tagCanvasMargin==='function'?tagCanvasMargin():0)),0);
+}
 async function exportZipBoard(zip){
   autoLayout();
+  const B=boardSize();
   const withWhite=itemsWithImg().some(it=>withItem(it,()=>$('whiteLayer').checked));
-  zip.file('디자인.png',await canvasBlob(boardLayerCanvas('design')));
-  zip.file('칼선.png',await canvasBlob(boardLayerCanvas('cut')));
-  if(withWhite)zip.file('화이트.png',await canvasBlob(boardLayerCanvas('white')));
-  zip.file('미리보기.png',await canvasBlob(boardLayerCanvas('preview')));
+  zip.file('design.png',await canvasBlob(boardLayerCanvas('design')));
+  zip.file('cutline.png',await canvasBlob(boardLayerCanvas('cut')));
+  if(withWhite)zip.file('white.png',await canvasBlob(boardLayerCanvas('white')));
+  // preview：带上尺寸标注 — 画布四周外扩，标注画在画板外也完整可见
+  const M=boardTagMargin();
+  const pv=document.createElement('canvas');pv.width=B.w+2*M;pv.height=B.h+2*M;
+  const g=pv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,pv.width,pv.height);
+  g.drawImage(boardLayerCanvas('preview'),M,M);
+  if(M)for(const it of itemsWithImg())withItem(it,()=>withDoc(boardDoc(it),()=>{
+    const L=sizeTagExportCanvas();
+    if(L)g.drawImage(L.canvas,M+L.dx+it.placement.x,M+L.dy+it.placement.y);
+  }));
+  zip.file('preview.png',await canvasBlob(pv));
   const blob=await zip.generateAsync({type:'blob'});
-  saveBlob(blob,'굿즈_대지.zip');
+  saveBlob(blob,'goods_board.zip');
 }
 async function exportPdfBoard(jsPDF){
   const B=autoLayout();
@@ -116,7 +156,7 @@ async function exportPdfBoard(jsPDF){
     if(pi>0)doc.addPage([wMm,hMm],wMm>hMm?'landscape':'portrait');
     its.forEach((it,ii)=>withItem(it,()=>withDoc(boardDoc(it),()=>pdfDrawPage(doc,kind,{warnRaster:true,warned}))));
   });
-  saveBlob(doc.output('blob'),'굿즈_대지.pdf');
+  saveBlob(doc.output('blob'),'goods_board.pdf');
 }
 function exportSvgBoard(){
   const B=autoLayout();const col=$('cutcol').value;
@@ -124,21 +164,35 @@ function exportSvgBoard(){
   for(const it of itemsWithImg()){
     body+=withItem(it,()=>`<g id="${it.id}" transform="translate(${it.placement.x} ${it.placement.y})">\n${withDoc({x:0,y:0,w:S.pW,h:S.pH,part:'all',name:''},()=>svgPaths())}</g>\n`);
   }
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${B.w}" height="${B.h}" viewBox="0 0 ${B.w} ${B.h}">\n<!-- 칼선(cut) stroke=${col} → 인쇄소 별색으로 교체. 단위 px = 1/${(+$('dpi').value||300)} inch -->\n${body}</svg>`;
-  saveBlob(new Blob([svg],{type:'image/svg+xml'}),'굿즈_대지.svg');
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${B.w}" height="${B.h}" viewBox="0 0 ${B.w} ${B.h}">\n<!-- 刀线(cut) stroke=${col} → 替换为印厂专色。单位 px = 1/${(+$('dpi').value||300)} inch -->\n${body}</svg>`;
+  saveBlob(new Blob([svg],{type:'image/svg+xml'}),'goods_board.svg');
+}
+// 合版 PSD：把每个 item 的尺寸标注图层放进总画板。
+// sizeTagPsdLayer 在 item 的画板坐标下工作（docRect 已按 boardDoc 偏移），
+// 图层 left/top 再加回 placement 即得总画板坐标；off = 画布外扩量（画板 px）。
+function pushBoardTagLayers(layers,off){
+  off=off||0;
+  for(const it of itemsWithImg())withItem(it,()=>withDoc(boardDoc(it),()=>{
+    const L=sizeTagPsdLayer();
+    if(L)layers.push({name:'Size labels',left:L.left+it.placement.x+off,top:L.top+it.placement.y+off,imageData:L.imageData});
+  }));
 }
 function exportPsdBoard(agPsd){
-  const B=autoLayout();const its=itemsWithImg();
+  const B0=autoLayout();const its=itemsWithImg();
   const dpiV=+$('dpi').value||300;
-  const design=boardLayerCanvas('design').getContext('2d').getImageData(0,0,B.w,B.h);
-  const cut=boardLayerCanvas('cut').getContext('2d').getImageData(0,0,B.w,B.h);
+  const M=boardTagMargin(); // 画布四周外扩 — 标注画在产品外也完整在文件里
+  const B={w:B0.w+2*M,h:B0.h+2*M};
+  const off=l=>{l.left=(l.left||0)+M;l.top=(l.top||0)+M;return l;};
+  const design=boardLayerCanvas('design').getContext('2d').getImageData(0,0,B0.w,B0.h);
+  const cut=boardLayerCanvas('cut').getContext('2d').getImageData(0,0,B0.w,B0.h);
   const anyWhite=its.some(it=>withItem(it,()=>$('whiteLayer').checked));
-  const white=anyWhite?boardLayerCanvas('white').getContext('2d').getImageData(0,0,B.w,B.h):null;
+  const white=anyWhite?boardLayerCanvas('white').getContext('2d').getImageData(0,0,B0.w,B0.h):null;
   if($('psdColorMode').value==='cmyk'){
-    const layersC=[{name:'디자인',left:0,top:0,imageData:design},{name:'칼선',left:0,top:0,imageData:cut}];
-    if(white)layersC.push({name:'화이트',left:0,top:0,imageData:white});
+    const layersC=[off({name:'Design',left:0,top:0,imageData:design}),off({name:'Cutline',left:0,top:0,imageData:cut})];
+    if(white)layersC.push(off({name:'White',left:0,top:0,imageData:white}));
+    pushBoardTagLayers(layersC,M); // 尺寸标注同步导出
     const bufC=writeCmykPsd({width:B.w,height:B.h,dpi:dpiV,layers:layersC});
-    saveBlob(new Blob([bufC],{type:'image/vnd.adobe.photoshop'}),'굿즈_대지_CMYK.psd');return;
+    saveBlob(new Blob([bufC],{type:'image/vnd.adobe.photoshop'}),'goods_board_CMYK.psd');return;
   }
   const emptyPx={width:1,height:1,data:new Uint8ClampedArray(4)};
   let cutPaths=[],whitePaths=[];
@@ -150,15 +204,20 @@ function exportPsdBoard(agPsd){
       const wl=whiteVectorLoops();whitePaths=whitePaths.concat(withWhiteFit(()=>wl.map(l=>shiftPath(loopToBezierPath(l),R.x,R.y))));
     }
   }));
-  const children=[{name:'칼선 패스 (벡터)',imageData:emptyPx,vectorMask:{paths:cutPaths}},{name:'칼선',imageData:cut}];
-  if(white){if(whitePaths.length)children.unshift({name:'화이트 패스 (벡터)',imageData:emptyPx,vectorMask:{paths:whitePaths}});children.push({name:'화이트',imageData:white});}
-  children.push({name:'디자인',imageData:design});
+  if(M){ // 画布原点外移 M — 矢量路径随之平移，刀线仍对准产品
+    cutPaths=cutPaths.map(p=>shiftPath(p,-M,-M));
+    whitePaths=whitePaths.map(p=>shiftPath(p,-M,-M));
+  }
+  const children=[off({name:'Cutline path (vector)',imageData:emptyPx,vectorMask:{paths:cutPaths}}),off({name:'Cutline',imageData:cut})];
+  if(white){if(whitePaths.length)children.unshift(off({name:'White path (vector)',imageData:emptyPx,vectorMask:{paths:whitePaths}}));children.push(off({name:'White',imageData:white}));}
+  children.push(off({name:'Design',imageData:design}));
+  pushBoardTagLayers(children,M); // 尺寸标注同步导出（最上层）
   const psd={width:B.w,height:B.h,children,imageResources:{resolutionInfo:{horizontalResolution:dpiV,horizontalResolutionUnit:'PPI',widthUnit:'Millimeters',verticalResolution:dpiV,verticalResolutionUnit:'PPI',heightUnit:'Millimeters'}}};
-  try{const buf=agPsd.writePsd(psd);saveBlob(new Blob([buf],{type:'image/vnd.adobe.photoshop'}),'굿즈_대지.psd');}
-  catch(err){showExpWarn('PSD 생성 중 오류: '+err.message);}
+  try{const buf=agPsd.writePsd(psd);saveBlob(new Blob([buf],{type:'image/vnd.adobe.photoshop'}),'goods_board.psd');}
+  catch(err){showExpWarn('PSD error: '+err.message);}
 }
 
-function boardPick(e){ // 전체 보기에서 클릭한 자리의 아이템을 활성으로
+function boardPick(e){ // 在总览视图中点击处的 item 设为激活
   const B=boardSize();const r=view.getBoundingClientRect();const sc=view.width/B.w;
   const x=(e.clientX-r.left)/sc,y=(e.clientY-r.top)/sc;
   const hit=itemsWithImg().slice().reverse().find(it=>x>=it.placement.x&&x<=it.placement.x+it.pW&&y>=it.placement.y&&y<=it.placement.y+it.pH);

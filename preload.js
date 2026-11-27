@@ -1,4 +1,4 @@
-// 렌더러에 노출하는 최소 API (contextIsolation)
+// 向渲染进程暴露的最小 API（contextIsolation）
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('moa', {
   isElectron: true,

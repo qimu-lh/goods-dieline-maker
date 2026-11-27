@@ -1,14 +1,14 @@
 {
   "name": "moa-goods-maker",
   "version": "2.0.0",
-  "description": "모아 굿즈메이커 — 아크릴 키링/스탠드/코롯토/스티커 칼선·타공 자동 생성",
+  "description": "MOA Goods Maker — auto cutline and hole generation for acrylic keyrings, stands, korotto and stickers",
   "main": "main.js",
   "author": "modi",
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.js",
     "bump": "node scripts/bump.js",
-    "test": "node test/export-white.test.js && node test/items.test.js && node test/multi.test.js && node test/board.test.js && node test/wizard.test.js && node test/sticker.test.js && node test/assembly.test.js && node test/assembly2.test.js && node test/stand.test.js",
+    "test": "node test/export-white.test.js && node test/items.test.js && node test/holes.test.js && node test/multi.test.js && node test/board.test.js && node test/wizard.test.js && node test/sticker.test.js && node test/assembly.test.js && node test/assembly2.test.js && node test/stand.test.js && node test/size-tags.test.js && node test/margin-view.test.js && node test/accessories.test.js && node test/consistency.test.js && node test/cutline-preview.test.js && node test/features.test.js && node test/body-line-center.test.js && node test/view-zoom.test.js && node test/upload-spacing-scroll.test.js && node test/delete-multipart.test.js && node test/tag-layout.test.js && node test/keyring-multi-size.test.js && node test/size-tag-export.test.js && node test/export-completeness.test.js",
     "start": "electron .",
     "dist": "electron-builder --win",
     "dist:portable": "electron-builder --win portable",
@@ -26,7 +26,7 @@
   },
   "build": {
     "appId": "net.ivyro.loading0now.moagoodsmaker",
-    "productName": "모아 굿즈메이커",
+    "productName": "MOA Goods Maker",
     "directories": {
       "output": "dist"
     },

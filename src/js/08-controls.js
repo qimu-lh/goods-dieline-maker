@@ -1,10 +1,26 @@
-// ===== 컨트롤 =====
+// ===== 控件 =====
 $('thresh').oninput=()=>{$('thV').textContent=$('thresh').value;recompute(false);};
-$('offset').oninput=()=>{$('offV').textContent=(+$('offset').value).toFixed(1);recompute(false);};
-$('smooth').oninput=()=>{$('smV').textContent=['각지게','보통','부드럽게','매우 부드럽게','뭉툭하게','아주 뭉툭하게'][$('smooth').value];recompute(false,180);};
-$('hd').oninput=()=>{$('hdV').textContent=(+$('hd').value).toFixed(1);S.type==='ring_tab'?recompute(false):(render(),updateInfo());};
-$('wall').oninput=()=>recompute(false);
-$('dpi').onchange=()=>{presetSizes();recompute(true);};
+// 留白：滑杆 + 数字输入双向同步（0.1mm 精度；手动输入时不回写打断打字）
+function setMargin(v,from){
+  v=Math.max(-5,Math.min(10,Math.round((+v||0)*10)/10));
+  $('offset').value=v;
+  if(from!=='num'||document.activeElement!==$('offNum'))$('offNum').value=v.toFixed(1);
+  if(S){S.settings.offset=String(v);S.settings.offNum=v.toFixed(1);} // 程序赋值不触发 input，手动同步设置
+  recompute(false);
+}
+$('offset').oninput=()=>setMargin(+$('offset').value,'slider');
+$('offNum').oninput=()=>{const raw=$('offNum').value;if(raw===''||raw==='-'||raw==='+'||raw==='.')return;setMargin(+raw,'num');};
+$('offNum').onblur=()=>{$('offNum').value=(+$('offset').value).toFixed(1);};
+$('smooth').oninput=()=>{$('smV').textContent=t(['Sharp','Normal','Smooth','Very smooth','Blunt','Very blunt'][$('smooth').value]);recompute(false,180);};
+$('hd').oninput=()=>applyHoleDia(+$('hd').value);            // 滑杆与手动输入走同一条通道
+$('hdNum').oninput=()=>applyHoleDia(+$('hdNum').value,true);
+$('hdNum').onchange=()=>{applyHoleDia(+$('hdNum').value,false);$('hdNum').value=(+$('hd').value).toFixed(1);}; // 失焦后统一成一位小数
+$('wall').oninput=()=>applyHoleWall(+$('wall').value); // 与直径一样：只改选中的挂环（未选中则只改默认值）
+$('dpi').onchange=()=>{
+  const pm=(+$('dpi').value||300)/25.4;
+  project.items.forEach(it=>{it.pxmm=pm;}); // DPI 是项目级设置：所有产品的 mm 换算必须同步，否则合版里非当前产品的标注会陈旧
+  presetSizes();recompute(true);
+};
 $('rot').onchange=()=>setRot($('rot').value,false);
 $('rotSl').oninput=()=>setRot($('rotSl').value,true);
 $('rotL').onclick=()=>setRot(((+S.rot||0)-90+540)%360-180,false);
@@ -13,7 +29,7 @@ $('rotZero').onclick=()=>setRot(0,false);
 $('bgmode').onchange=()=>recompute(true);
 $('fillHoles').onchange=()=>recompute(true);
 $('fillHolesMax').oninput=()=>{if($('fillHoles').checked)recompute(true);};
-$('gapClose').oninput=()=>{$('gapCloseV').textContent=$('gapClose').value;recompute(true,180);}; // 클로징이 무거워 디바운스
+$('gapClose').oninput=()=>{$('gapCloseV').textContent=$('gapClose').value;recompute(true,180);}; // 闭运算较重，做防抖
 $('cutcol').oninput=render;$('cutw').oninput=render;
 ['tabW','tabH','baseW','baseH','acr'].forEach(id=>$(id).oninput=()=>recompute(false));
 $('korottoFlat').oninput=()=>{$('korottoFlatV').textContent=$('korottoFlat').value;recompute(false);};
@@ -24,7 +40,7 @@ $('rolyManual').onchange=()=>{applyKorottoMode();recompute(false);};
 $('rolyR').oninput=()=>recompute(false);
 $('rolyFix').onclick=rolyAutoFix;
 $('slotOff').oninput=()=>{$('slotOffV').textContent=(+$('slotOff').value).toFixed(1);recompute(false);};
-$('cornerRound').oninput=()=>{$('cornerRoundV').textContent=(+$('cornerRound').value).toFixed(1);recompute(false,220);}; // 필렛은 모폴로지가 무거워 디바운스 길게 — 드래그 중 누적 계산 방지
+$('cornerRound').oninput=()=>{$('cornerRoundV').textContent=(+$('cornerRound').value).toFixed(1);recompute(false,220);}; // 倒圆涉及较重的形态学运算，防抖时间加长 — 避免拖拽期间累积计算
 function applyTargetSize(which){
   if(!S.rawBbox)return;
   const pw=S.rawBbox.maxX-S.rawBbox.minX,ph=S.rawBbox.maxY-S.rawBbox.minY;
@@ -48,7 +64,7 @@ $('anchorMinBtn').onclick=()=>{
   S.anchorMin=!S.anchorMin;
   $('anchorMinBtn').classList.toggle('primary',S.anchorMin);
   $('anchorMinBtn').classList.toggle('ghost',!S.anchorMin);
-  $('anchorMinBtn').textContent=S.anchorMin?t('⚓ 앵커 최소화 중 (눌러서 해제)'):t('⚓ 앵커 수 최소화');
+  $('anchorMinBtn').textContent=S.anchorMin?t('⚓ Minimizing anchors (click to disable)'):t('⚓ Minimize anchors');
   for(const l of S.loops||[])delete l._fk;
   for(const l of S.baseLoops||[])delete l._fk;
   if(S.img){render();updateInfo();}
@@ -77,7 +93,7 @@ function updateShapeRadRow(){$('shapeRadRow').style.display=$('shapeKind').value
 $('shapeOn').onchange=()=>{
   const on=$('shapeOn').checked;
   $('shapeControls').classList.toggle('hide',!on);
-  if(on&&!S.shapePlaced&&S.img){$('shapeModalBg').classList.add('show');} // 처음 켤 때만 크기 물어보기
+  if(on&&!S.shapePlaced&&S.img){$('shapeModalBg').classList.add('show');} // 仅首次开启时询问尺寸
   else render();
   updateInfo();
 };
@@ -89,17 +105,17 @@ $('shapePreset').onchange=()=>{
 $('shapeKind').onchange=()=>{$('shapePreset').value='custom';updateShapeRadRow();render();};
 ['shapeW','shapeH','shapeR'].forEach(id=>$(id).oninput=()=>{$('shapePreset').value='custom';render();updateInfo();});
 $('shapeCol').oninput=render;
-$('shapeCenter').onclick=()=>{S.shapePlaced=false;render();}; // 다음 렌더에서 중앙 재배치
+$('shapeCenter').onclick=()=>{S.shapePlaced=false;render();}; // 下次渲染时重新居中
 function setShapeBtnUI(){
   $('shapeMoveBtn').classList.toggle('primary',S.moveShapeMode);
   $('shapeMoveBtn').classList.toggle('ghost',!S.moveShapeMode);
-  $('shapeMoveBtn').textContent=S.moveShapeMode?t('✓ 이동 중 (눌러서 끄기)'):t('🖐 드래그로 도형 옮기기');
+  $('shapeMoveBtn').textContent=S.moveShapeMode?t('✓ Moving (click to stop)'):t('🖐 Drag to move shape');
 }
 $('shapeMoveBtn').onclick=()=>{S.moveShapeMode=!S.moveShapeMode;
   if(S.moveShapeMode){S.moveTabMode=false;setTabBtnUI();}
   setShapeBtnUI();view.style.cursor=S.moveShapeMode?'move':'grab';};
 updateShapeRadRow();
-// ===== 도형 크기 모달 (도형을 처음 켤 때) =====
+// ===== 形状尺寸弹窗（首次开启形状时） =====
 function applyShapeAndClose(kind,w,h,r,presetName){
   $('shapeKind').value=kind;$('shapeW').value=w;$('shapeH').value=h;$('shapeR').value=r;
   $('shapePreset').value=presetName||'custom';
@@ -117,45 +133,66 @@ $('mShapeApply').onclick=()=>{
 $('shapeModalBg').addEventListener('click',e=>{
   if(e.target===$('shapeModalBg')){$('shapeModalBg').classList.remove('show');render();}
 });
-$('holeAuto').onclick=()=>{S.holeOffs={};recompute(false);};
-$('earAuto').onclick=()=>{S.earOffs={};recompute(false);};
+$('holeAuto').onclick=()=>{
+  S.holeOffs={};S.holeList=[];S._holesInit=false;S._holeSeq=0;S.selKind=null;S.selSet=new Set();
+  if(typeof refreshHoleUI==='function')refreshHoleUI();
+  recompute(true);
+};
+$('earAuto').onclick=()=>{ // 挂环回到默认孔位（每个角色顶边各一个）
+  S.earOffs={};S._holesInit=false;S.holeList=[];S.selKind=null;S.selSet=new Set();
+  if(typeof refreshHoleUI==='function')refreshHoleUI();
+  recompute(true);};
 function setTabBtnUI(){
   $('tabMoveBtn').classList.toggle('primary',S.moveTabMode);
   $('tabMoveBtn').classList.toggle('ghost',!S.moveTabMode);
-  $('tabMoveBtn').textContent=S.moveTabMode?t('✓ 이동 중 (눌러서 끄기)'):t('🖐 드래그로 촉 위치 옮기기');
+  $('tabMoveBtn').textContent=S.moveTabMode?t('✓ Moving (click to stop)'):t('🖐 Drag to move tab');
 }
 $('tabMoveBtn').onclick=()=>{S.moveTabMode=!S.moveTabMode;if(S.moveTabMode){S.moveShapeMode=false;setShapeBtnUI();}
   setTabBtnUI();view.style.cursor=S.moveTabMode?'move':'grab';};
 $('tabAuto').onclick=()=>{S.tabOffs={};S.slotOffs={};recompute(false);};
 
-// ===== 드래그 =====
-function pos(e){const r=view.getBoundingClientRect();const cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left,cy=(e.touches?e.touches[0].clientY:e.clientY)-r.top;return{x:cx/S.scale,y:cy/S.scale};}
+// ===== 拖拽 =====
+function pos(e){const r=view.getBoundingClientRect();
+  // CSS 的 max-width:100% 可能把画布显示宽度压得比 backing store 小，先换算回画布坐标再逆转视觉缩放，
+  // 否则缩放/窄屏下拖拽会整体偏移。
+  const k=view.width/(r.width||view.width);
+  const cx=((e.touches?e.touches[0].clientX:e.clientX)-r.left)*k,cy=((e.touches?e.touches[0].clientY:e.clientY)-r.top)*k;
+  return{x:(cx-(S.viewOffX||0))/S.scale,y:(cy-(S.viewOffY||0))/S.scale};}
 function clientPos(e){return{cx:e.touches?e.touches[0].clientX:e.clientX,cy:e.touches?e.touches[0].clientY:e.clientY};}
 view.addEventListener('pointerdown',e=>{
-  if(project.ui.view==='board'){boardPointerDown(e);return;} // 전체 보기: 아이템 고르기·끌어 옮기기
-  if(project.ui.view==='final')return; // 완성 미리보기: 조작 없음
+  if(project.ui.view==='board'){boardPointerDown(e);return;} // 总览视图：选择 item·拖动位置
+  if(project.ui.view==='final')return; // 完成预览：无操作
   const p=pos(e);let hit=false;
-  if(S.type==='ring_hole'||S.type==='ring_tab'){
-    const rad=(S.type==='ring_hole'?px((+$('hd').value)/2):earRadius())+px(3);
+  if(project.ui.step===6&&typeof accHit==='function'){ // 第 6 步：画布上已放置的配件可直接拖动改位置
+    const ai=accHit(p);
+    if(ai>=0){
+      hit=true;S._accSel=ai;
+      const a=S.accessories[ai];
+      S.dragStart={px:p.x,py:p.y,i:ai,ox:+a.xMm||0,oy:+a.yMm||0};
+      S.dragging='accessory';render();
+    }else if(S._accSel>=0){S._accSel=-1;render();}
+  }
+  if(!hit&&(S.type==='ring_hole'||S.type==='ring_tab')){ // 第 6 步已命中配件时不再被孔抢占
     let ci=-1,bd=1e18;
-    S.holes.forEach((h,i)=>{const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<=rad&&d<bd){bd=d;ci=i;}});
-    const kind=S.type==='ring_hole'?'hole':'ear';
+    S.holes.forEach((h,i)=>{
+      const rad=(S.type==='ring_tab'?earRadiusOf(h):holeRPx(h))+px(3); // 挂环按各自的孔径算命中范围
+      const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<=rad&&d<bd){bd=d;ci=i;}
+    });
+    // 打孔与挂环都按「孔」选中 — 位置统一存在 holeList（mm），拖动改的是孔本身
     if(ci>=0){
       hit=true;
-      if(e.shiftKey){ // Shift+클릭: 선택 토글 (드래그 안 함)
-        if(S.selKind!==kind){S.selKind=kind;S.selSet=new Set();}
+      if(e.shiftKey){ // Shift+点击：切换选中（不触发拖拽）
+        if(S.selKind!=='hole'){S.selKind='hole';S.selSet=new Set();}
         S.selSet.has(ci)?S.selSet.delete(ci):S.selSet.add(ci);
-        render();
+        render();if(typeof refreshHoleUI==='function')refreshHoleUI();
       }else{
-        if(S.selKind!==kind||!S.selSet.has(ci)){S.selKind=kind;S.selSet=new Set([ci]);} // 미선택 대상 클릭 → 단독 선택
-        const offs=kind==='hole'?S.holeOffs:S.earOffs;
-        S.dragging=kind;
-        S.dragStart={px:p.x,py:p.y,items:[...S.selSet].map(i=>{const o=offs[i]||{x:0,y:0};return{i,ox:o.x||0,oy:o.y||0};})};
-        render();
+        if(S.selKind!=='hole'||!S.selSet.has(ci)){S.selKind='hole';S.selSet=new Set([ci]);} // 点击未选中的对象 → 单选该对象
+        S.dragStart={px:p.x,py:p.y,items:[...S.selSet].map(i=>{const h=S.holeList[i]||{};return{i,ox:+h.x||0,oy:+h.y||0};})};
+        S.dragging='hole';render();
       }
-    }else if(!e.shiftKey&&S.selSet.size){S.selKind=null;S.selSet=new Set();render();} // 빈 곳 클릭 → 선택 해제
+    }else if(!e.shiftKey&&S.selSet.size){S.selKind=null;S.selSet=new Set();render();if(typeof refreshHoleUI==='function')refreshHoleUI();} // 点击空白处 → 取消选择
   }
-  if(!hit&&S.type==='stand'&&S.slotRects){ // 받침 슬롯 직접 드래그 (위아래)
+  if(!hit&&S.type==='stand'&&S.slotRects){ // 直接拖拽底座插槽（上下）
     for(const r2 of S.slotRects){
       if(Math.abs(p.x-r2.cx)<=r2.w/2+px(2)&&Math.abs(p.y-r2.cy)<=r2.h/2+px(2)){
         const o=S.slotOffs[r2.i]||{y:0};
@@ -168,8 +205,8 @@ view.addEventListener('pointerdown',e=>{
   if(!hit&&S.moveShapeMode&&$('shapeOn').checked){S.dragging='shape';S.dragStart={px:p.x,py:p.y,ox:S.shapeX,oy:S.shapeY};}
   else if(!hit&&S.type==='stand'&&S.moveTabMode&&S.standComps){
     let ci=0,bd=1e18;
-    S.standComps.forEach((c,i)=>{const d=Math.abs(p.x-c.tabCx);if(d<bd){bd=d;ci=i;}}); // 포인터에 가장 가까운 촉
-    if(e.shiftKey){ // Shift+클릭: 촉 선택 토글
+    S.standComps.forEach((c,i)=>{const d=Math.abs(p.x-c.tabCx);if(d<bd){bd=d;ci=i;}}); // 离指针最近的插舌
+    if(e.shiftKey){ // Shift+点击：切换插舌选中
       if(S.selKind!=='tab'){S.selKind='tab';S.selSet=new Set();}
       S.selSet.has(ci)?S.selSet.delete(ci):S.selSet.add(ci);
       render();
@@ -180,7 +217,7 @@ view.addEventListener('pointerdown',e=>{
       render();
     }
   }
-  if(!S.dragging&&!hit&&S.boardOn&&S.img){ // 대지 모드: 빈 곳 드래그 = 그림을 대지 안에서 이동
+  if(!S.dragging&&!hit&&S.boardOn&&S.img){ // 画板模式：在空白处拖拽 = 在画板内移动图形
     S.dragging='image';
     S.dragStart={px:p.x,py:p.y,ox:S.imgOffX||0,oy:S.imgOffY||0};
   }
@@ -189,13 +226,22 @@ view.addEventListener('pointerdown',e=>{
 view.addEventListener('pointermove',e=>{
   if(project.ui.view==='board'){boardPointerMove(e);return;}
   if(project.ui.view==='final')return;
-  if(!S.dragging||!S.dragStart)return;
   const p=pos(e);
+  if(!S.dragging&&project.ui.step===6&&typeof accHit==='function'){
+    view.style.cursor=accHit(p)>=0?'move':'';
+  }
+  if(!S.dragging||!S.dragStart)return;
   let dx=p.x-S.dragStart.px,dy=p.y-S.dragStart.py;
-  if(e.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0;} // Shift: 수평/수직 축 고정
+  if(e.shiftKey){if(Math.abs(dx)>=Math.abs(dy))dy=0;else dx=0;} // Shift：锁定水平/垂直轴
+  if(S.dragging==='accessory'){ // 配件位置：图像相对 mm，保留 0.1mm 精度
+    const a=S.accessories&&S.accessories[S.dragStart.i];
+    if(a){a.xMm=Math.round((S.dragStart.ox+tomm(dx))*10)/10;
+          a.yMm=Math.round((S.dragStart.oy+tomm(dy))*10)/10;}
+    render();return;
+  }
   const cxArt=S.rawBbox?(S.rawBbox.minX+S.rawBbox.maxX)/2:null;
-  const MAG=px(1.5); // 그림 세로 중앙선 자석 범위
-  if(S.dragging==='slot'){ // 슬롯: 세로만 (클램프는 계산에서)
+  const MAG=px(1.5); // 图形垂直中心线的吸附范围
+  if(S.dragging==='slot'){ // 插槽：仅纵向（夹紧在计算中处理）
     S.slotOffs[S.dragStart.comp]={y:S.dragStart.oy+tomm(dy)};
     recompute(false);return;
   }
@@ -210,24 +256,39 @@ view.addEventListener('pointermove',e=>{
     S.shapeX=nx;S.shapeY=ny;render();return;
   }
 
-  if(S.dragging==='hole'||S.dragging==='ear'||S.dragging==='tab'){
+  if(S.dragging==='hole'){
+    const mx=tomm(dx),my=tomm(dy);
+    for(const it of S.dragStart.items){ // 选中的孔位移量相同 — 每个孔的位置彼此独立
+      const h=S.holeList[it.i];if(!h)continue;
+      h.x=it.ox+mx;h.y=it.oy+my;h.auto=false; // 手动拖过之后不再自动跟随孔径调整嵌入深度
+      if(S.type==='ring_hole'&&typeof clampHoleMm==='function')clampHoleMm(h); // 挂环允许坐到图形上方，不夹在图像框内
+    }
+    syncHolesFromList();
+    if(S.type==='ring_tab')recompute(false); // 挂环跟着孔走 → 刀线要重算
+    else render();                            // 打孔：蒙版不变，只重画
+    if(typeof refreshHoleUI==='function')refreshHoleUI();
+    return;
+  }
+  if(S.dragging==='tab'){
     const mx=tomm(dx),my=tomm(dy);
     const single=S.dragStart.items.length===1;
-    const offs=S.dragging==='hole'?S.holeOffs:(S.dragging==='ear'?S.earOffs:S.tabOffs);
-    for(const it of S.dragStart.items){ // 선택된 전원에 같은 이동량 적용
+    const offs=S.tabOffs;
+    for(const it of S.dragStart.items){ // 对选中的全部对象施加相同位移
       let ox=it.ox+mx,oy=it.oy+my;
-      if(single&&!e.shiftKey&&Math.abs(ox)<1.2)ox=0; // 자석은 단독 이동일 때만
+      if(single&&!e.shiftKey&&Math.abs(ox)<1.2)ox=0; // 仅在单独移动时吸附
       offs[it.i]={x:ox,y:oy};
     }
-    if(S.dragging==='hole'){ // 타공은 마스크 불변 — 위치만 즉시 갱신
-      for(const it of S.dragStart.items){const h=S.holes[it.i];if(!h)continue;const o=offs[it.i];h.x=h.ax+px(o.x);h.y=h.ay+px(o.y);}
-      render();
-    }else recompute(false); // 고리·촉은 마스크 재계산
+    recompute(false); // 挂环·插舌需要重算蒙版
   }
 });
 view.addEventListener('pointerup',()=>{
   if(project.ui.view==='board'){boardPointerUp();return;}
   if(project.ui.view==='final')return;
+  if(S.dragging==='accessory'){
+    S.dragging=null;S.dragStart=null;view.classList.remove('dragging');
+    if(typeof renderAccPlaced==='function')renderAccPlaced();
+    return;
+  }
   if(S.dragging==='image'&&S._imgDragPreview){
     S.imgOffX=(S.dragStart.ox||0)+tomm(S._imgDragPreview.dx);
     S.imgOffY=(S.dragStart.oy||0)+tomm(S._imgDragPreview.dy);
@@ -235,7 +296,16 @@ view.addEventListener('pointerup',()=>{
     S.dragging=null;S.dragStart=null;view.classList.remove('dragging');
     recompute(true);return;
   }
+  if(S.dragging==='hole'){
+    S.dragging=null;S.dragStart=null;view.classList.remove('dragging');
+    updateInfo();if(typeof refreshHoleUI==='function')refreshHoleUI();return;
+  }
   S.dragging=null;S.dragStart=null;view.classList.remove('dragging');
 });
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.selSet.size){S.selKind=null;S.selSet=new Set();render();}});
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&S.selSet.size){S.selKind=null;S.selSet=new Set();render();if(typeof refreshHoleUI==='function')refreshHoleUI();}
+  if(e.key==='Delete'&&S.selKind==='hole'&&S.selSet.size&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')){
+    e.preventDefault();if(typeof removeKeyholes==='function')removeKeyholes();
+  }
+});
 window.addEventListener('resize',()=>{if(S.img)fitAndRender();});

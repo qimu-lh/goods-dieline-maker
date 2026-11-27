@@ -1,18 +1,26 @@
-// ===== 타입 선택 =====
-const HINTS={acrylic:'외곽 칼선만 만들어요 (일반 아크릴용).',sticker:'외곽 칼선만 만들어요. 타공·고리 없음.',sheet:'한 이미지 안의 여러 스티커를 각각 인식해 개별 칼선을 따요. 서로 겹치지 않게 배치된 시트용이에요.',ring_hole:'디자인에 직접 타공 구멍을 뚫어요.',
-  ring_tab:'상단에 고리(귀)를 만들고 그 안에 구멍을 뚫어요. 그림은 안 뚫려요.',stand:'하단에 촉이 생기고, 슬롯 뚫린 받침이 따로 만들어져요. 받침 그림을 따로 올리면 그 모양으로 나와요.',
-  stand_nb:'하단에 촉만 만들어요. 받침은 안 나가요 — 이미 있거나 따로 주문할 때.',
-  korotto:'하단을 평평하고 두툼하게 만들어 받침 없이 그 자체로 서는 스탠드예요.'};
+// ===== 类型选择 =====
+const HINTS={
+  acrylic:'Outline cutline only (for plain acrylic).',
+  sticker:'Outline cutline only. No hole and no loop.',
+  sheet:'Detects each sticker in one image and cuts its own outline. For sheets arranged without overlap.',
+  ring_hole:'Punches a hole directly in the design.',
+  ring_tab:'Adds a loop above the design and punches the hole in the loop. Pick the hardware and the hole plus the loop wall are sized for it.',
+  stand:'Adds a tab below and a separate slotted base. Upload base artwork to shape the base.',
+  stand_nb:'Adds only the tab at the bottom. No base is exported — for when you already have one.',
+  korotto:'Flattens and thickens the bottom so it stands on its own.'};
 $('types').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   [...$('types').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');
   S.type=b.dataset.t;S.noBase=b.dataset.nb==='1';
-  const hk='HINT_'+S.type+(S.noBase?'_nb':'');
-  $('typeHint').textContent=(TRS[LANG]&&(TRS[LANG][hk]||TRS[LANG]['HINT_'+S.type]))||HINTS[hk]||HINTS[S.type];applyType();
-  S.holeOffs={};S.earOffs={};S.tabOffs={};S.slotOffs={};S.selKind=null;S.selSet=new Set();
+  const hk=S.type+(S.noBase?'_nb':'');
+  $('typeHint').textContent=t(HINTS[hk]||HINTS[S.type]);applyType();
+  if(typeof holeUiLabels==='function')holeUiLabels();
+  S.holeOffs={};S.holeList=[];S._holesInit=false;S._holeSeq=0;S.earOffs={};S.tabOffs={};S.slotOffs={};S.selKind=null;S.selSet=new Set();
+  if(typeof refreshHoleUI==='function')refreshHoleUI(); // 切到挂环时刷新五金档位的高亮与孔径显示
   if(S.moveTabMode){S.moveTabMode=false;setTabBtnUI();}
   if(S.img)recompute(true);
-  if(typeof renderRail==='function')renderRail();});
-// ===== 탭 전환 =====
+  if(typeof refreshStepVisibility==='function')refreshStepVisibility();
+  else if(typeof renderRail==='function')renderRail();});
+// ===== 标签页切换 =====
 $('tabs').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   [...$('tabs').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');
@@ -21,7 +29,15 @@ $('tabs').addEventListener('click',e=>{
 
 function applyType(){
   const t=S.type;
+  if(t==='ring_tab'&&!S._loopDefaultsSet){ // 首次进入挂环模式：默认常规五金（内孔 2.3 / 外圈 7.0）
+    S._loopDefaultsSet=true;
+    S.holeDefaultD=LOOP_DEFAULT_D;S.holeDefaultW=LOOP_DEFAULT_W;
+    $('wall').value=LOOP_DEFAULT_W.toFixed(2);S.settings.wall=LOOP_DEFAULT_W;
+    $('hd').value=LOOP_DEFAULT_D.toFixed(1);$('hdNum').value=LOOP_DEFAULT_D.toFixed(1);
+  }
   $('holeGroup').classList.toggle('hide',!(t==='ring_hole'||t==='ring_tab'));
+  $('hwBox').classList.toggle('hide',t!=='ring_tab'||!isKeyringType()); // 五金档位仅钥匙扣·挂环可见
+  $('holeMultiBox').classList.toggle('hide',!(t==='ring_hole'||t==='ring_tab')); // 打孔与挂环都能增删·单独调径
   $('wallRow').classList.toggle('hide',t!=='ring_tab');
   $('holeAuto').classList.toggle('hide',t!=='ring_hole');
   $('earAuto').classList.toggle('hide',t!=='ring_tab');
@@ -33,7 +49,7 @@ function applyType(){
 function applyKorottoMode(){
   const roly=$('korottoMode').value==='roly';
   $('rolyBox').classList.toggle('hide',!roly);
-  $('korottoRadBox').classList.remove('hide'); // 오뚝이도 원호 끝 ↔ 측벽 코너가 각지므로 라운드가 필요
+  $('korottoRadBox').classList.remove('hide'); // 不倒翁的圆弧端 ↔ 侧壁转角同样会变尖，也需要倒圆
   $('rolyRRow').classList.toggle('hide',!$('rolyManual').checked);
   $('rolySway').disabled=$('rolyManual').checked;
 }
